@@ -19,6 +19,8 @@ import { PostFX } from '../engine/PostFX.js';
 import { ParticleSystem } from '../engine/ParticleSystem.js';
 import { FacilityMap } from '../world/FacilityMap.js';
 import { SurfaceVillageMap } from '../world/SurfaceVillageMap.js';
+import { BuildSystem, BUILD_PIECES } from '../building/buildSystem.js';
+import { getTerrainHeight, getBiomeName, WORLD_HALF } from '../world/terrain.js';
 import { WeaponViewmodel } from '../world/WeaponViewmodel.js';
 import { FlareSystem } from '../world/FlareSystem.js';
 import { PickupSystem } from '../world/PickupSystem.js';
@@ -70,6 +72,7 @@ export class Game {
     this.particles = new ParticleSystem(this.scene, this.textures);
     this.map = new FacilityMap(this.scene, this.textures);
     this.surfaceMap = new SurfaceVillageMap(this.scene, this.textures);
+    this.buildSystem = new BuildSystem(this.scene);
     this.zone = 'bunker';
     this.weapon = new WeaponViewmodel(this.camera, this.textures);
     this.flares = new FlareSystem(this.scene, this.textures, this.particles);
@@ -103,9 +106,11 @@ export class Game {
       bandages: 1,
       alcohol: 1,
       rag: 1,
-      scrap: 6
+      scrap: 8,
+      wood: 8
     };
     this.dayCount = 1;
+    this.baseCore = null;
     this.helicopterState = { phase: 'idle' };
     this.healTimer = 0;
     this.reviveTimer = 0;
@@ -531,22 +536,51 @@ export class Game {
       this.keys.add(e.code);
       if (!this.started || !this.locked || wasDown) return;
 
-      if (e.code === 'Digit1') this.switchWeapon('rifle');
-      if (e.code === 'Digit2') this.switchWeapon('shotgun');
-      if (e.code === 'Digit3') this.switchWeapon('pistol');
+      if (e.code === 'Digit1') {
+        if (this.buildSystem.active) { this.buildSystem.selectIndex(0); this.updateBuildHud(); }
+        else this.switchWeapon('rifle');
+      }
+      if (e.code === 'Digit2') {
+        if (this.buildSystem.active) { this.buildSystem.selectIndex(1); this.updateBuildHud(); }
+        else this.switchWeapon('shotgun');
+      }
+      if (e.code === 'Digit3') {
+        if (this.buildSystem.active) { this.buildSystem.selectIndex(2); this.updateBuildHud(); }
+        else this.switchWeapon('pistol');
+      }
+      if (e.code === 'Digit4' && this.buildSystem.active) { this.buildSystem.selectIndex(3); this.updateBuildHud(); }
+      if (e.code === 'Digit5' && this.buildSystem.active) { this.buildSystem.selectIndex(4); this.updateBuildHud(); }
+      if (e.code === 'Digit6' && this.buildSystem.active) { this.buildSystem.selectIndex(5); this.updateBuildHud(); }
+      if (e.code === 'Digit7' && this.buildSystem.active) { this.buildSystem.selectIndex(6); this.updateBuildHud(); }
       if (e.code === 'KeyR') this.startReload();
       if (e.code === 'KeyF') this.toggleFlashlight();
       if (e.code === 'KeyG') this.throwFlare();
       if (e.code === 'KeyC') this.craftBandage();
-      if (e.code === 'KeyE') this.tryInteract();
-      if (e.code === 'KeyB') this.tryBarricadeDoor();
+      if (e.code === 'KeyE') {
+        if (this.buildSystem.active) { this.buildSystem.rotate(Math.PI / 8); }
+        else this.tryInteract();
+      }
+      if (e.code === 'KeyB') {
+        if (this.zone === 'surface') {
+          const on = this.buildSystem.toggle();
+          this.updateBuildHud();
+          this.audio.playUiClick();
+          if (on) this.hud.addKillFeed('İNŞA MODU AÇIK ([1-7] PARÇA · [Q/E] DÖNDÜR)', false);
+        } else {
+          this.tryBarricadeDoor();
+        }
+      }
       if (e.code === 'KeyT') this.tryPlaceDefense('turret');
       if (e.code === 'KeyX') this.tryPlaceDefense('wire');
       if (e.code === 'KeyV') this.voice.setPttHeld(true);
       if (e.code === 'KeyQ') {
-        this.listenMode = true;
-        this.audio.playListenToggle(true);
-        this.hud.setListenMode(true);
+        if (this.buildSystem.active) {
+          this.buildSystem.rotate(-Math.PI / 8);
+        } else {
+          this.listenMode = true;
+          this.audio.playListenToggle(true);
+          this.hud.setListenMode(true);
+        }
       }
       if (e.code === 'ControlLeft') this.crouching = !this.crouching;
       if (e.code === 'KeyM') {
@@ -575,6 +609,10 @@ export class Game {
 
     document.addEventListener('wheel', (e) => {
       if (!this.locked || !this.started) return;
+      if (this.buildSystem.active) {
+        this.buildSystem.rotate(e.deltaY > 0 ? Math.PI / 12 : -Math.PI / 12);
+        return;
+      }
       const order = ['rifle', 'shotgun', 'pistol'];
       const idx = order.indexOf(this.activeWeaponId);
       const next = order[(idx + (e.deltaY > 0 ? 1 : 2)) % order.length];
@@ -605,6 +643,10 @@ export class Game {
         return;
       }
       if (e.button === 0) {
+        if (this.buildSystem.active) {
+          this.placeSelectedStructure();
+          return;
+        }
         this.firing = true;
         this.semiLock = false;
       }
@@ -715,6 +757,36 @@ export class Game {
     }
   }
 
+  updateBuildHud() {
+    const p = this.buildSystem.selectedPiece;
+    const cost = [
+      p.costWood ? `${p.costWood} TAHTA` : '',
+      p.costScrap ? `${p.costScrap} HURDA` : ''
+    ].filter(Boolean).join(' + ');
+    this.hud.setBuildBar(this.buildSystem.active, `${p.label} (${cost || 'ÜCRETSİZ'})`);
+  }
+
+  placeSelectedStructure() {
+    if (!this.buildSystem.active) return;
+    const p = this.buildSystem.selectedPiece;
+    if (!this.buildSystem.canPlace) {
+      this.hud.addKillFeed('YETERSİZ MALZEME!', true);
+      return;
+    }
+    this.supplies.wood -= p.costWood;
+    this.supplies.scrap -= p.costScrap;
+    this.hud.updateScrap(this.supplies.scrap, this.supplies.wood, this.supplies.bandages);
+    this.audio.playBuild();
+    this.network.sendPlaceStructure({
+      type: p.id,
+      x: +this.buildSystem.previewPos.x.toFixed(2),
+      y: +this.buildSystem.previewPos.y.toFixed(2),
+      z: +this.buildSystem.previewPos.z.toFixed(2),
+      yaw: +this.buildSystem.rotationY.toFixed(3)
+    });
+    this.hud.addKillFeed(`KURULDU: ${p.label}`, false);
+  }
+
   grantPickup(type) {
     this.audio.playPickup();
     const cfg = PICKUP_TYPES[type];
@@ -722,7 +794,7 @@ export class Game {
       this.ammoState.rifle.reserve = Math.min(WEAPONS.rifle.reserveMax, this.ammoState.rifle.reserve + 45);
       this.ammoState.shotgun.reserve = Math.min(WEAPONS.shotgun.reserveMax, this.ammoState.shotgun.reserve + 10);
       this.ammoState.pistol.reserve = Math.min(WEAPONS.pistol.reserveMax, this.ammoState.pistol.reserve + 24);
-      this.supplies.scrap = (this.supplies.scrap || 0) + 1;
+      this.supplies.scrap = (this.supplies.scrap || 0) + 2;
     } else if (type === 'bandage') {
       this.supplies.bandages++;
     } else if (type === 'alcohol') {
@@ -730,11 +802,12 @@ export class Game {
       this.supplies.scrap = (this.supplies.scrap || 0) + 2;
     } else if (type === 'rag') {
       this.supplies.rag++;
-      this.supplies.scrap = (this.supplies.scrap || 0) + 2;
+      this.supplies.wood = (this.supplies.wood || 0) + 3;
     } else if (type === 'flare') {
       this.flareCount = Math.min(GAME_CONFIG.FLARE_MAX, this.flareCount + 1);
+      this.supplies.wood = (this.supplies.wood || 0) + 2;
     }
-    this.hud.updateScrap(this.supplies.scrap);
+    this.hud.updateScrap(this.supplies.scrap, this.supplies.wood, this.supplies.bandages);
     this.hud.addKillFeed(`ALINDI: ${cfg?.label || type}`, false);
   }
 
@@ -1029,6 +1102,11 @@ export class Game {
     if (Array.isArray(state.defenses)) {
       this.surfaceMap.syncDefenses(state.defenses);
     }
+    if (Array.isArray(state.structures)) {
+      this.buildSystem.syncStructures(state.structures);
+    }
+    this.baseCore = state.baseCore || null;
+    this.hud.updateScrap(this.supplies.scrap, this.supplies.wood, this.supplies.bandages);
     if (Array.isArray(state.doors)) {
       this.doorsState = state.doors;
       this.surfaceMap.syncDoors(state.doors);
@@ -1446,10 +1524,13 @@ export class Game {
       this.onGround = false;
       this.crouching = false;
     }
+    // Ground height follows procedural 1200m terrain when on the surface!
+    const groundY = this.zone === 'surface' ? getTerrainHeight(this.pos.x, this.pos.z) : 0;
+    const minY = groundY + this.eyeHeight;
     this.velY -= GAME_CONFIG.GRAVITY * dt;
     this.pos.y += this.velY * dt;
-    if (this.pos.y <= this.eyeHeight) {
-      this.pos.y = this.eyeHeight;
+    if (this.pos.y <= minY) {
+      this.pos.y = minY;
       this.velY = 0;
       this.onGround = true;
     }
@@ -1457,12 +1538,15 @@ export class Game {
     const resolved = this.zone === 'surface'
       ? resolveBoxListCollisions(SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS, this.eyeHeight, this.doorsState)
       : resolveCircleCollisions(this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS);
-    this.pos.x = resolved.x;
-    this.pos.z = resolved.z;
+    this.pos.x = THREE.MathUtils.clamp(resolved.x, -WORLD_HALF + 25, WORLD_HALF - 25);
+    this.pos.z = THREE.MathUtils.clamp(resolved.z, -WORLD_HALF + 25, WORLD_HALF - 25);
 
-    // Sector location indicator update
+    // Update free-placement ghost preview
+    this.buildSystem.updatePreview(this.camera, this.supplies);
+
+    // Sector / Biome location indicator update
     const sector = this.zone === 'surface'
-      ? getSurfaceSectorName(this.pos.x, this.pos.z)
+      ? getBiomeName(this.pos.x, this.pos.z)
       : getSectorName(this.pos.x, this.pos.z);
     if (sector !== this.lastSector) {
       this.lastSector = sector;
@@ -1539,10 +1623,13 @@ export class Game {
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsed += dt;
 
-    // Update Listen Mode enemy silhouettes
+    // Update Listen Mode enemy silhouettes & follow surface terrain height
     for (const em of this.enemies.values()) {
       em.setListenMode(this.listenMode);
       em.update(dt);
+      if (this.zone === 'surface') {
+        em.group.position.y = getTerrainHeight(em.group.position.x, em.group.position.z);
+      }
     }
     for (const rp of this.remotePlayers.values()) {
       rp.update(dt, this.elapsed);

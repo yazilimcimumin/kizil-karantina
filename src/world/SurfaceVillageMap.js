@@ -12,6 +12,7 @@ import {
 } from '../../server/surfaceMapData.js';
 import { CityTextures } from '../engine/CityTextures.js';
 import { RescueHelicopter } from './RescueHelicopter.js';
+import { buildOpenWorldBiomes } from './mapGen.js';
 
 function makeSignTexture(title, accent = '#f0b429', subtitle = '') {
   const c = document.createElement('canvas');
@@ -63,30 +64,19 @@ export class SurfaceVillageMap {
     this.ashPoints = null;
 
     this.helicopter = new RescueHelicopter(this.root);
+    this.openWorld = buildOpenWorldBiomes(this.scene, this.cityTex);
 
     this.build();
   }
 
   setVisible(visible) {
     this.root.visible = visible;
+    if (this.openWorld?.root) this.openWorld.root.visible = visible;
   }
 
   build() {
-    // 1. PBR Cracked city ground
-    const groundMat = new THREE.MeshStandardMaterial({
-      map: this.cityTex.ground.map,
-      bumpMap: this.cityTex.ground.bumpMap,
-      bumpScale: 0.14,
-      roughness: 0.96,
-      metalness: 0.04
-    });
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(SURFACE_HALF * 2.6, SURFACE_HALF * 2.6),
-      groundMat
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.root.add(ground);
+    // 1. Hide flat small ground plane since 1200m x 1200m open-world terrain replaces it!
+    // Keep damp asphalt roads & city structures on top of the flat central basin (y = 0).
 
     // 2. Wide Wet-Puddle Cracked Asphalt Highways + Concrete Sidewalks
     const roadMat = new THREE.MeshStandardMaterial({

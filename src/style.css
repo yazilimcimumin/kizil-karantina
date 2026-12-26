@@ -1355,6 +1355,33 @@ input[type='range']::-moz-range-thumb {
   color: #fff;
 }
 
+.build-bar {
+  position: absolute;
+  bottom: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  background: rgba(6, 10, 14, 0.84);
+  border-top: 2px solid var(--green);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.bb-head {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.bb-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--green);
+}
+
 /* Lobi Bekleme Odası */
 .waiting-stack {
   max-width: 420px;

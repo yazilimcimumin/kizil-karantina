@@ -125,13 +125,7 @@ export const CITY_TOWERS = [
 ];
 
 export const SURFACE_BOXES = [
-  // Outer city quarantine perimeter barrier
-  { x: 0, z: -SURFACE_HALF, w: SURFACE_HALF * 2, d: 1.4, h: 3.4, type: 'fence' },
-  { x: 0, z: SURFACE_HALF, w: SURFACE_HALF * 2, d: 1.4, h: 3.4, type: 'fence' },
-  { x: -SURFACE_HALF, z: 0, w: 1.4, d: SURFACE_HALF * 2, h: 3.4, type: 'fence' },
-  { x: SURFACE_HALF, z: 0, w: 1.4, d: SURFACE_HALF * 2, h: 3.4, type: 'fence' },
-
-  // Enterable buildings
+  // Enterable buildings (outer fence removed so players can explore the full 1200m open world!)
   ...SURFACE_HOUSES.flatMap((hs) => makeHouseWalls(hs.cx, hs.cz, hs.w, hs.d, hs.h, hs.doorSide, hs.doorW, 0.5, 'house')),
 
   // Outer skyscraper footprints (solid collision)

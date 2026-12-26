@@ -11,6 +11,7 @@ import {
   getHouseAt,
   resolveBoxListCollisions
 } from './surfaceMapData.js';
+import { getTerrainHeight } from '../src/world/terrain.js';
 
 export class GameLoop {
   constructor(io) {
@@ -43,6 +44,9 @@ export class GameLoop {
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
     this.defenses = [];
     this.nextDefenseId = 1;
+    this.worldStructures = [];
+    this.nextStructureId = 1;
+    this.baseCore = null; // { x, y, z, id }
     this.helicopter = { phase: 'idle', x: 0, y: 42, z: -135, yaw: 0 };
     this.heliBoardedIds = new Set();
 
@@ -191,6 +195,8 @@ export class GameLoop {
     this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d, barricaded: false }));
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
     this.defenses = [];
+    this.worldStructures = [];
+    this.baseCore = null;
     this.helicopter = { phase: 'idle', x: 0, y: 42, z: -135, yaw: 0 };
     this.heliBoardedIds = new Set();
     this.enemies.clear();
@@ -320,6 +326,50 @@ export class GameLoop {
       hp: type === 'turret' ? 120 : 90,
       cooldown: 0
     });
+  }
+
+  handlePlaceStructure(playerId, data) {
+    const p = this.players.get(playerId);
+    if (!p || !p.alive || !data?.type || this.worldStructures.length >= 120) return;
+    const x = Number(data.x);
+    const z = Number(data.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const hpMap = {
+      wood_wall: 140,
+      metal_wall: 280,
+      floor: 160,
+      door_barricade: 220,
+      sandbag: 240,
+      base_core: 500,
+      turret: 180
+    };
+    const maxHp = hpMap[data.type] || 150;
+    const y = Number.isFinite(Number(data.y)) ? Number(data.y) : getTerrainHeight(x, z) + 1.0;
+    const st = {
+      id: `st_${this.nextStructureId++}`,
+      type: data.type,
+      x,
+      y,
+      z,
+      yaw: Number(data.yaw) || 0,
+      hp: maxHp,
+      maxHp,
+      cooldown: 0
+    };
+    this.worldStructures.push(st);
+    if (data.type === 'base_core') {
+      this.baseCore = { id: st.id, x, y, z };
+      this.io.emit('voiceAnnounce', {
+        speaker: 'SİSTEM',
+        text: 'Üs çekirdeği kuruldu! Yakındaki operatörlerin canı yenileniyor. Gece sürüleri bu sinyale yönelecek.'
+      });
+    }
+  }
+
+  handleRepairStructure(playerId, id) {
+    const st = this.worldStructures.find((s) => s.id === id);
+    if (!st || st.hp >= st.maxHp) return;
+    st.hp = Math.min(st.maxHp, st.hp + 80);
   }
 
   handleDoorToggle(playerId, doorId) {
@@ -627,6 +677,53 @@ export class GameLoop {
         this.helicopter.yaw = 0;
       }
 
+      // Base Core gentle healing aura for nearby players
+      if (this.baseCore) {
+        for (const pl of alivePlayers) {
+          if (Math.hypot(pl.x - this.baseCore.x, pl.z - this.baseCore.z) < 9.5) {
+            pl.hp = Math.min(GAME_CONFIG.PLAYER_MAX_HP, pl.hp + 2.5 * dt);
+          }
+        }
+      }
+
+      // Free-placed world structure turrets & barbed sandbags
+      for (const st of this.worldStructures) {
+        if (st.type === 'turret') {
+          st.cooldown = Math.max(0, (st.cooldown || 0) - dt);
+          if (st.cooldown <= 0 && this.enemies.size > 0) {
+            let best = null;
+            let bestD = 18;
+            for (const em of this.enemies.values()) {
+              const d = Math.hypot(em.x - st.x, em.z - st.z);
+              if (d < bestD) { bestD = d; best = em; }
+            }
+            if (best) {
+              st.cooldown = 0.55;
+              best.hp -= 24;
+              this.io.emit('playerFired', {
+                id: 'turret',
+                weapon: 'rifle',
+                ox: st.x, oy: st.y + 0.4, oz: st.z,
+                ex: best.x, ey: getTerrainHeight(best.x, best.z) + 1.1, ez: best.z
+              });
+              if (best.hp <= 0) {
+                this.enemies.delete(best.id);
+                this.io.emit('enemyKilled', {
+                  enemyId: best.id, killerId: '', killerName: 'TARET',
+                  x: best.x, z: best.z, headshot: false, type: best.type
+                });
+              }
+            }
+          }
+        } else if (st.type === 'sandbag') {
+          for (const em of this.enemies.values()) {
+            if (Math.hypot(em.x - st.x, em.z - st.z) < 1.8) {
+              em.hp -= 8 * dt;
+            }
+          }
+        }
+      }
+
       // Auto-turret & barbed wire defense updates
       for (const df of this.defenses) {
         if (df.type === 'turret') {
@@ -854,6 +951,8 @@ export class GameLoop {
       endlessMode: this.endlessMode,
       helicopter: this.zone === 'surface' ? this.helicopter : { phase: 'idle' },
       defenses: this.zone === 'surface' ? this.defenses : [],
+      structures: this.zone === 'surface' ? this.worldStructures : [],
+      baseCore: this.zone === 'surface' ? this.baseCore : null,
       doors: this.zone === 'surface' ? this.doors : [],
       vehicles: this.zone === 'surface' ? this.vehicles : [],
       wave: this.wave,

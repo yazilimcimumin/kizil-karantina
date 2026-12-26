@@ -137,4 +137,12 @@ export class NetworkClient {
   sendContinueEndless() {
     if (this.connected) this.socket.emit('continueEndless');
   }
+
+  sendPlaceStructure(data) {
+    if (this.connected) this.socket.emit('placeStructure', data);
+  }
+
+  sendRepairStructure(id) {
+    if (this.connected) this.socket.emit('repairStructure', { id });
+  }
 }

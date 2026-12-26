@@ -242,6 +242,14 @@ io.on('connection', (socket) => {
     game.handleContinueEndless();
   });
 
+  socket.on('placeStructure', (data) => {
+    if (data) game.handlePlaceStructure(socket.id, data);
+  });
+
+  socket.on('repairStructure', (data) => {
+    if (data?.id) game.handleRepairStructure(socket.id, data.id);
+  });
+
   socket.on('playerHeal', (data) => {
     if (data) game.handlePlayerHeal(socket.id, data.amount);
   });

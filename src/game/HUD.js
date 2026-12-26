@@ -53,6 +53,10 @@ export class HUD {
       btnContinueEndless: document.getElementById('btn-continue-endless'),
       clockChip: document.getElementById('clock-chip'),
       scrapCount: document.getElementById('scrap-count'),
+      woodCount: document.getElementById('wood-count'),
+      hudBandagesTop: document.getElementById('hud-bandages-top'),
+      buildBar: document.getElementById('build-bar'),
+      buildPieceName: document.getElementById('build-piece-name'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnMic: document.getElementById('btn-mic'),
@@ -232,8 +236,15 @@ export class HUD {
     this.el.clockChip.textContent = `GÜN ${dStr} // ${hh}:${mm}`;
   }
 
-  updateScrap(scrap = 0) {
+  updateScrap(scrap = 0, wood = 0, bandages = 0) {
     if (this.el.scrapCount) this.el.scrapCount.textContent = String(scrap);
+    if (this.el.woodCount) this.el.woodCount.textContent = String(wood);
+    if (this.el.hudBandagesTop) this.el.hudBandagesTop.textContent = String(bandages);
+  }
+
+  setBuildBar(active, text = '') {
+    this.el.buildBar?.classList.toggle('hidden', !active);
+    if (this.el.buildPieceName && text) this.el.buildPieceName.textContent = text;
   }
 
   setSector(name) {
