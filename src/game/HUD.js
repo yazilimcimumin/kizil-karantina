@@ -261,9 +261,16 @@ export class HUD {
     this.el.radioText.textContent = text;
     this.el.radioBox.classList.remove('hidden');
     clearTimeout(this.radioTimer);
-    this.radioTimer = setTimeout(() => {
-      this.el.radioBox.classList.add('hidden');
-    }, duration);
+    if (duration > 0) {
+      this.radioTimer = setTimeout(() => {
+        this.el.radioBox.classList.add('hidden');
+      }, duration);
+    }
+  }
+
+  hideRadio() {
+    clearTimeout(this.radioTimer);
+    this.el.radioBox.classList.add('hidden');
   }
 
   setInteractPrompt(text) {

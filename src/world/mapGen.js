@@ -333,11 +333,136 @@ export function buildOpenWorldBiomes(scene, cityTex) {
     root.add(grp);
   });
 
-  // 7. Distant mountain range visual ring beyond 600m
+  // 7. HERO LANDMARKS (environmental storytelling & warm human contrast!)
+  const animatedCampfires = [];
+
+  // 7a. Cozy Survivor Camp on the North-West ridge overlooking the city
+  {
+    const cx = -68;
+    const cz = -78;
+    const cy = getTerrainHeight(cx, cz);
+    const camp = new THREE.Group();
+    camp.position.set(cx, cy, cz);
+
+    // Pitched canvas A-frame tent
+    const tentMat = new THREE.MeshStandardMaterial({ color: 0x5c6b4f, roughness: 0.92, side: THREE.DoubleSide });
+    const tent = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.3, 4), tentMat);
+    tent.position.set(-4.2, 1.15, -2.5);
+    tent.rotation.y = Math.PI / 4 + 0.35;
+    tent.scale.set(1.3, 1.0, 0.95);
+    camp.add(tent);
+
+    // Campfire stone ring + crossed logs
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4b4a46, roughness: 0.96 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), stoneMat);
+      st.position.set(Math.cos(a) * 0.95, 0.14, Math.sin(a) * 0.95);
+      camp.add(st);
+    }
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.25, 6), woodMat);
+      log.position.set(0, 0.16, 0);
+      log.rotation.z = Math.PI / 2 - 0.18;
+      log.rotation.y = (i * Math.PI) / 3;
+      camp.add(log);
+    }
+
+    // Animated warm glowing flame cones
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff7b24 });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 7), flameMat);
+    flame.position.y = 0.56;
+    camp.add(flame);
+    const fireLight = new THREE.PointLight(0xff8c38, 26, 22, 1.4);
+    fireLight.position.set(0, 1.2, 0);
+    camp.add(fireLight);
+    animatedCampfires.push({ flame, light: fireLight });
+
+    // Log benches around fire
+    [0, Math.PI * 0.65, -Math.PI * 0.65].forEach((ang) => {
+      const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.3, 8), woodMat);
+      bench.rotation.z = Math.PI / 2;
+      bench.rotation.y = ang + Math.PI / 2;
+      bench.position.set(Math.cos(ang) * 2.5, 0.24, Math.sin(ang) * 2.5);
+      camp.add(bench);
+    });
+
+    root.add(camp);
+    lootNodes.push({ x: cx, y: cy + 0.8, z: cz, type: 'camp', label: 'KAMP MALZEMELERİ' });
+  }
+
+  // 7b. Crash-landed supply helicopter wreck on the west approach
+  {
+    const hx = -64;
+    const hz = 42;
+    const hy = getTerrainHeight(hx, hz);
+    const wreck = new THREE.Group();
+    wreck.position.set(hx, hy, hz);
+    wreck.rotation.set(0.18, 0.72, -0.22);
+
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: 0x3b423c,
+      map: cityTex?.rust?.map || null,
+      roughness: 0.78,
+      metalness: 0.55
+    });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 5.4), hullMat);
+    hull.position.y = 0.9;
+    hull.castShadow = true;
+    wreck.add(hull);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 5.8, 7), hullMat);
+    boom.rotation.x = Math.PI / 2;
+    boom.position.set(0.2, 1.15, 5.0);
+    wreck.add(boom);
+    // Bent blades
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.06, 0.28), hullMat);
+      blade.position.y = 2.05;
+      blade.rotation.y = i * 2.1;
+      blade.rotation.z = i === 0 ? 0.35 : -0.18;
+      wreck.add(blade);
+    }
+    const beacon = new THREE.PointLight(0xff3b22, 14, 16, 1.5);
+    beacon.position.set(0, 2.2, -1.2);
+    wreck.add(beacon);
+    root.add(wreck);
+  }
+
+  // 7c. Abandoned weathered yellow school bus near Industrial Checkpoint
+  {
+    const bx = 94;
+    const bz = -18;
+    const by = getTerrainHeight(bx, bz);
+    const bus = new THREE.Group();
+    bus.position.set(bx, by, bz);
+    bus.rotation.y = 0.22;
+
+    const busMat = new THREE.MeshStandardMaterial({ color: 0xb08b2e, roughness: 0.72, metalness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x16222c, roughness: 0.18, metalness: 0.8 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.25, 10.6), busMat);
+    body.position.y = 1.65;
+    body.castShadow = true;
+    bus.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.32, 10.2), new THREE.MeshStandardMaterial({ color: 0x8f7228, roughness: 0.8 }));
+    roof.position.y = 2.9;
+    bus.add(roof);
+    const winBand = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.78, 8.8), glassMat);
+    winBand.position.set(0, 2.05, 0.2);
+    bus.add(winBand);
+    [[-1.35, -3.2], [1.35, -3.2], [-1.35, 3.2], [1.35, 3.2]].forEach(([wx, wz]) => {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.34, 12), new THREE.MeshStandardMaterial({ color: 0x141516, roughness: 0.92 }));
+      wh.rotation.z = Math.PI / 2;
+      wh.position.set(wx, 0.54, wz);
+      bus.add(wh);
+    });
+    root.add(bus);
+  }
+
+  // 8. Distant mountain range visual ring beyond 600m
   const ringMat = new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: 0.98 });
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(WORLD_HALF * 1.05, WORLD_HALF * 1.25, 110, 32, 1, true), ringMat);
   rim.position.y = 42;
   root.add(rim);
 
-  return { root, colliders, lootNodes, cabins: cabinLocations, towers: towerLocs };
+  return { root, colliders, lootNodes, cabins: cabinLocations, towers: towerLocs, animatedCampfires };
 }

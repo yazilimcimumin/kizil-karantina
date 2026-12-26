@@ -1008,32 +1008,41 @@ input[type='range']::-moz-range-thumb {
   color: var(--green);
 }
 
-/* Sinematik Alt Yazı (temiz, kutusuz film altyazısı: "Sistem: ...") */
+/* Sinematik Film Alt Yazısı (okunaklı, zarif, kutusuz) */
 .radio-box {
   position: absolute;
-  bottom: 54px;
+  bottom: 46px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(760px, 84vw);
-  padding: 6px 14px;
-  background: transparent;
+  max-width: min(760px, 82vw);
+  width: fit-content;
+  padding: 6px 20px;
+  background: radial-gradient(ellipse at center, rgba(4, 6, 10, 0.72) 0%, rgba(4, 6, 10, 0.42) 68%, rgba(4, 6, 10, 0) 100%);
   border: none;
+  border-radius: 4px;
   text-align: center;
   display: inline-flex;
   justify-content: center;
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
+  animation: subFadeIn 0.22s ease-out;
+}
+
+@keyframes subFadeIn {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .radio-speaker {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--amber);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96), 0 0 12px rgba(0, 0, 0, 0.92);
   margin: 0;
+  white-space: nowrap;
 }
 
 .radio-speaker::after {
@@ -1044,9 +1053,10 @@ input[type='range']::-moz-range-thumb {
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 500;
-  color: #f6f8fa;
-  line-height: 1.38;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 18px rgba(0, 0, 0, 0.92);
+  color: #f8fafc;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 14px rgba(0, 0, 0, 0.92);
 }
 
 .wave-banner {

@@ -827,6 +827,14 @@ export class SurfaceVillageMap {
         entry.panel.rotation.z = 0;
       }
     }
+    // Animate cozy survivor campfires
+    if (this.openWorld?.animatedCampfires) {
+      for (const cf of this.openWorld.animatedCampfires) {
+        const flick = 0.84 + Math.sin(elapsed * 14) * 0.14 + Math.sin(elapsed * 23) * 0.08;
+        cf.flame.scale.set(flick * 0.96, 0.85 + Math.sin(elapsed * 18) * 0.25, flick * 0.96);
+        cf.light.intensity = 22 * flick;
+      }
+    }
     // Update rescue helicopter
     this.helicopter.update(elapsed, dt);
   }

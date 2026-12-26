@@ -35,7 +35,10 @@ export class Game {
   constructor() {
     this.hud = new HUD();
     this.audio = new AudioEngine();
-    this.announcer = new VoiceAnnouncer(this.audio);
+    this.announcer = new VoiceAnnouncer(this.audio, (speaker, text, dur) => {
+      this.hud.showRadio(speaker, text, dur + 400);
+    });
+    this.announcer.onSubtitleClear = () => this.hud.hideRadio();
     this.textures = new ProceduralTextures();
 
     this.scene = new THREE.Scene();
@@ -861,7 +864,6 @@ export class Game {
 
   onVoiceAnnounce(data) {
     if (!data?.text) return;
-    this.hud.showRadio(data.speaker || 'KOMUTA', data.text, 7600);
     this.announcer.speak(data.speaker || 'KOMUTA', data.text);
   }
 
@@ -920,7 +922,6 @@ export class Game {
   triggerRadioForStage(stageNum) {
     const stage = STORY_STAGES[stageNum];
     if (!stage) return;
-    this.hud.showRadio(stage.radioSpeaker, stage.radioText, 7200);
     this.announcer.speak(stage.radioSpeaker, stage.radioText);
   }
 
