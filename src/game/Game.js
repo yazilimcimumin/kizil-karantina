@@ -114,6 +114,8 @@ export class Game {
     };
     this.dayCount = 1;
     this.baseCore = null;
+    this.inventoryOpen = false;
+    this.hoveredPickup = null;
     this.helicopterState = { phase: 'idle' };
     this.healTimer = 0;
     this.reviveTimer = 0;
@@ -402,6 +404,11 @@ export class Game {
     this.hud.el.btnWaitingSettings?.addEventListener('click', openSettings);
     this.hud.el.btnSettingsClose?.addEventListener('click', closeSettings);
     this.hud.el.btnSettingsDone?.addEventListener('click', closeSettings);
+    this.hud.el.btnInvClose?.addEventListener('click', () => {
+      this.inventoryOpen = false;
+      this.hud.setInventoryOpen(false);
+      this.requestLock();
+    });
 
     this.hud.el.btnStartMatch?.addEventListener('click', () => {
       this.audio.playUiClick();
@@ -537,6 +544,16 @@ export class Game {
       if ((e.code === 'Space' || e.code === 'KeyQ') && this.started) e.preventDefault();
       const wasDown = this.keys.has(e.code);
       this.keys.add(e.code);
+      if (e.code === 'KeyI' && this.started) {
+        this.inventoryOpen = !this.inventoryOpen;
+        this.hud.setInventoryOpen(this.inventoryOpen, this.supplies, this.flareCount);
+        if (this.inventoryOpen) {
+          document.exitPointerLock?.();
+        } else {
+          this.requestLock();
+        }
+        return;
+      }
       if (!this.started || !this.locked || wasDown) return;
 
       if (e.code === 'Digit1') {
@@ -573,8 +590,6 @@ export class Game {
           this.tryBarricadeDoor();
         }
       }
-      if (e.code === 'KeyT') this.tryPlaceDefense('turret');
-      if (e.code === 'KeyX') this.tryPlaceDefense('wire');
       if (e.code === 'KeyV') this.voice.setPttHeld(true);
       if (e.code === 'KeyQ') {
         if (this.buildSystem.active) {
@@ -730,11 +745,12 @@ export class Game {
       }
     }
 
-    // 1. Check nearby pickup
-    const pk = this.pickups.findNearest(this.pos.x, this.pos.z, 2.5);
+    // 1. Check crosshair-hovered pickup first (true diegetic look-to-loot!)
+    const pk = this.getHoveredPickup();
     if (pk) {
       this.network.sendPickupCollect(pk.data.id);
       this.grantPickup(pk.data.type);
+      this.hoveredPickup = null;
       return;
     }
 
@@ -788,6 +804,20 @@ export class Game {
       yaw: +this.buildSystem.rotationY.toFixed(3)
     });
     this.hud.addKillFeed(`KURULDU: ${p.label}`, false);
+  }
+
+  getHoveredPickup() {
+    if (!this.pickups || this.zone !== 'bunker') return null;
+    const list = this.pickups.getVisibleInteractables();
+    if (list.length === 0) return null;
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    this.raycaster.far = 3.8;
+    const hits = this.raycaster.intersectObjects(list, false);
+    if (hits.length > 0) {
+      const pid = hits[0].object.userData?.pickupId;
+      if (pid) return this.pickups.getById(pid);
+    }
+    return null;
   }
 
   grantPickup(type) {
@@ -1363,10 +1393,12 @@ export class Game {
       this.reviveTimer = 0;
     }
 
-    // 3. Pickup prompt
+    // 3. Crosshair hover pickup prompt (shows ONLY when aiming the 4-line crosshair at the item!)
     if (!prompt) {
-      const pk = this.pickups.findNearest(this.pos.x, this.pos.z, 2.5);
-      if (pk) prompt = `[E] ${pk.cfg.label} AL`;
+      this.hoveredPickup = this.getHoveredPickup();
+      if (this.hoveredPickup) prompt = `[E] ${this.hoveredPickup.cfg.label} AL`;
+    } else {
+      this.hoveredPickup = null;
     }
 
     // 3b. Door & vehicle prompts on surface

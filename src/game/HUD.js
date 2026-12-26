@@ -57,6 +57,14 @@ export class HUD {
       hudBandagesTop: document.getElementById('hud-bandages-top'),
       buildBar: document.getElementById('build-bar'),
       buildPieceName: document.getElementById('build-piece-name'),
+      inventoryOverlay: document.getElementById('inventory-overlay'),
+      btnInvClose: document.getElementById('btn-inv-close'),
+      invBandages: document.getElementById('inv-bandages'),
+      invAlcohol: document.getElementById('inv-alcohol'),
+      invRag: document.getElementById('inv-rag'),
+      invWood: document.getElementById('inv-wood'),
+      invScrap: document.getElementById('inv-scrap'),
+      invFlares: document.getElementById('inv-flares'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnMic: document.getElementById('btn-mic'),
@@ -240,6 +248,18 @@ export class HUD {
     if (this.el.scrapCount) this.el.scrapCount.textContent = String(scrap);
     if (this.el.woodCount) this.el.woodCount.textContent = String(wood);
     if (this.el.hudBandagesTop) this.el.hudBandagesTop.textContent = String(bandages);
+  }
+
+  setInventoryOpen(open, supplies = {}, flares = 0) {
+    this.el.inventoryOverlay?.classList.toggle('hidden', !open);
+    if (open) {
+      if (this.el.invBandages) this.el.invBandages.textContent = String(supplies.bandages ?? 0);
+      if (this.el.invAlcohol) this.el.invAlcohol.textContent = String(supplies.alcohol ?? 0);
+      if (this.el.invRag) this.el.invRag.textContent = String(supplies.rag ?? 0);
+      if (this.el.invWood) this.el.invWood.textContent = String(supplies.wood ?? 0);
+      if (this.el.invScrap) this.el.invScrap.textContent = String(supplies.scrap ?? 0);
+      if (this.el.invFlares) this.el.invFlares.textContent = String(flares ?? 0);
+    }
   }
 
   setBuildBar(active, text = '') {

@@ -322,6 +322,37 @@
     </div>
 
     <!-- AAA AYARLAR EKRANI (ANA MENÜ & ESC'DEN ERİŞİLİR) -->
+    <!-- ENVANTER PANELİ ([I] tuşu ile aç/kapat) -->
+    <div id="inventory-overlay" class="settings-screen hidden">
+      <div class="settings-panel inventory-panel">
+        <header class="settings-head">
+          <div>
+            <div class="brand-sub">OPERATÖR ÇANTASI // [I]</div>
+            <h2 class="settings-title">ENVANTER</h2>
+          </div>
+          <button id="btn-inv-close" class="icon-close ui-sfx" aria-label="Kapat">×</button>
+        </header>
+
+        <div class="inv-grid">
+          <div class="inv-card"><span class="inv-lbl">SARGI BEZİ</span><strong id="inv-bandages">1</strong><span class="inv-key">[H] SAR</span></div>
+          <div class="inv-card"><span class="inv-lbl">ALKOL</span><strong id="inv-alcohol">1</strong><span class="inv-key">[C] ÜRET</span></div>
+          <div class="inv-card"><span class="inv-lbl">TEMİZ BEZ</span><strong id="inv-rag">1</strong><span class="inv-key">[C] ÜRET</span></div>
+          <div class="inv-card"><span class="inv-lbl">TAHTA</span><strong id="inv-wood">8</strong><span class="inv-key">[B] İNŞA</span></div>
+          <div class="inv-card"><span class="inv-lbl">HURDA METAL</span><strong id="inv-scrap">8</strong><span class="inv-key">[B] İNŞA</span></div>
+          <div class="inv-card"><span class="inv-lbl">İŞARET FİŞEĞİ</span><strong id="inv-flares">4</strong><span class="inv-key">[G] AT</span></div>
+        </div>
+
+        <div class="inv-keys">
+          <div><kbd>E</kbd> Nişangah ile Al / Kapı / Araç</div>
+          <div><kbd>Q</kbd> Dinleme / İnşa Döndür</div>
+          <div><kbd>B</kbd> Sığınak İnşa Modu ([1-7])</div>
+          <div><kbd>C</kbd> 1 Alkol + 1 Bez → Sargı</div>
+          <div><kbd>F</kbd> Fener / Araç Farı</div>
+          <div><kbd>V</kbd> Bas-Konuş Mikrofon</div>
+        </div>
+      </div>
+    </div>
+
     <div id="settings-overlay" class="settings-screen hidden">
       <div class="settings-panel">
         <header class="settings-head">
