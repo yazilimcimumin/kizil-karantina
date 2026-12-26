@@ -5,6 +5,10 @@ import {
   SURFACE_PLAYER_SPAWNS,
   SURFACE_ENEMY_SPAWNS,
   SURFACE_PICKUP_SPAWNS,
+  SURFACE_DOORS_INIT,
+  SURFACE_VEHICLES_INIT,
+  SURFACE_HOUSES,
+  getHouseAt,
   resolveBoxListCollisions
 } from './surfaceMapData.js';
 
@@ -25,13 +29,16 @@ export class GameLoop {
     this.breakTimer = 0;
     this.gameOverTimer = 0;
 
-    // Co-op Story Progression (bunker -> surface village!)
+    // Co-op Story Progression (bunker -> surface city!)
     this.zone = 'bunker'; // 'bunker' | 'surface'
     this.storyStage = 0; // 0..8
     this.hasSerum = false;
     this.hasBattery = false;
     this.hasFuel = false;
     this.evacTimer = 0;
+    this.dayTime = 0.28; // 0.28 = crisp Morning when emerging!
+    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d }));
+    this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
 
     this.lastTick = Date.now();
     this.interval = null;
@@ -172,10 +179,13 @@ export class GameLoop {
   transitionToSurface() {
     this.zone = 'surface';
     this.storyStage = 5;
+    this.dayTime = 0.28; // Morning when players emerge!
+    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d }));
+    this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
     this.enemies.clear();
     this.activePickups = new Set(SURFACE_PICKUP_SPAWNS.map((p) => p.id));
-    this.enemiesToSpawn = 8;
-    this.spawnTimer = 4.0;
+    this.enemiesToSpawn = 5; // Calm morning at first
+    this.spawnTimer = 5.0;
     let idx = 0;
     for (const p of this.players.values()) {
       const sp = SURFACE_PLAYER_SPAWNS[idx % SURFACE_PLAYER_SPAWNS.length];
@@ -249,6 +259,43 @@ export class GameLoop {
           score: pl.score,
           color: pl.color
         }))
+      });
+    }
+  }
+
+  handleDoorToggle(playerId, doorId) {
+    const p = this.players.get(playerId);
+    const door = this.doors.find((d) => d.id === doorId);
+    if (!p || !door || door.broken) return;
+    if (Math.hypot(p.x - door.x, p.z - door.z) > 4.6) return;
+    door.open = !door.open;
+    this.io.emit('doorToggled', { id: door.id, open: door.open });
+  }
+
+  handleVehicleUpdate(playerId, data) {
+    const v = this.vehicles.find((c) => c.id === data?.id);
+    if (!v) return;
+    if (typeof data.x === 'number') v.x = data.x;
+    if (typeof data.z === 'number') v.z = data.z;
+    if (typeof data.yaw === 'number') v.yaw = data.yaw;
+    if (typeof data.lights === 'boolean') v.lights = data.lights;
+    if (data.driverId !== undefined) v.driverId = data.driverId;
+  }
+
+  handleVehicleHitEnemy(data) {
+    const e = this.enemies.get(data?.enemyId);
+    if (!e) return;
+    e.hp -= 120;
+    if (e.hp <= 0) {
+      this.enemies.delete(e.id);
+      this.io.emit('enemyKilled', {
+        enemyId: e.id,
+        killerId: data.driverId || '',
+        killerName: 'ARAÇ',
+        x: e.x,
+        z: e.z,
+        headshot: false,
+        type: e.type
       });
     }
   }
@@ -476,14 +523,26 @@ export class GameLoop {
       }
     }
 
-    // Wave spawning
+    // Advance outdoor Day/Night cycle (240s full day)
+    if (this.zone === 'surface') {
+      this.dayTime = (this.dayTime + dt / 240) % 1;
+    }
+
+    const isNight = this.zone === 'surface' && (this.dayTime < 0.2 || this.dayTime > 0.72);
+
+    // Wave spawning (lighter during morning/day on surface, denser at night!)
     if (this.waveState === 'active') {
+      const cap = this.zone === 'surface' ? (isNight ? 20 : 8) : 16;
       if (this.enemiesToSpawn > 0) {
         this.spawnTimer -= dt;
-        if (this.spawnTimer <= 0 && this.enemies.size < 18) {
+        if (this.spawnTimer <= 0 && this.enemies.size < cap) {
           this.spawnEnemy();
           this.enemiesToSpawn--;
-          this.spawnTimer = this.storyStage === 3 ? 0.65 : Math.max(0.55, 1.85 - this.wave * 0.14);
+          this.spawnTimer = isNight
+            ? 1.15
+            : this.storyStage === 3 || this.storyStage === 7
+              ? 0.9
+              : Math.max(1.2, 2.8 - this.wave * 0.12);
         }
       } else if (this.enemies.size === 0) {
         this.waveState = 'break';
@@ -513,12 +572,54 @@ export class GameLoop {
         }
       }
 
-      const dx = target.x - e.x;
-      const dz = target.z - e.z;
+      // Door-aware steering AI on the surface city (zombies find doorways instead of hugging walls!)
+      let steerX = target.x;
+      let steerZ = target.z;
+      let bashingDoor = null;
+
+      if (this.zone === 'surface') {
+        const targetHouse = getHouseAt(target.x, target.z);
+        const enemyHouse = getHouseAt(e.x, e.z);
+        if (targetHouse && !enemyHouse) {
+          const door = this.doors.find((d) => d.houseId === targetHouse.id);
+          if (door) {
+            const distToDoor = Math.hypot(door.x - e.x, door.z - e.z);
+            if (!door.open && !door.broken) {
+              steerX = door.x;
+              steerZ = door.z;
+              if (distToDoor < 2.2) {
+                bashingDoor = door;
+              }
+            } else if (distToDoor > 1.4) {
+              steerX = distToDoor > 3.6 ? targetHouse.approachX : door.x;
+              steerZ = distToDoor > 3.6 ? targetHouse.approachZ : door.z;
+            }
+          }
+        }
+      }
+
+      const dx = steerX - e.x;
+      const dz = steerZ - e.z;
       const dist = Math.max(0.001, Math.hypot(dx, dz));
+      const targetDist = Math.hypot(target.x - e.x, target.z - e.z);
       e.yaw = Math.atan2(dx, dz);
 
-      if (dist > e.attackRange * 0.72) {
+      if (bashingDoor) {
+        e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = 1.6;
+          bashingDoor.hp = Math.max(0, bashingDoor.hp - (e.type === 'brute' ? 24 : 12));
+          if (bashingDoor.hp <= 0) {
+            bashingDoor.broken = true;
+            bashingDoor.open = true;
+          }
+          this.io.emit('doorDamaged', {
+            id: bashingDoor.id,
+            hp: bashingDoor.hp,
+            broken: bashingDoor.broken
+          });
+        }
+      } else if (targetDist > e.attackRange * 0.72) {
         e.x += (dx / dist) * e.speed * dt;
         e.z += (dz / dist) * e.speed * dt;
       }
@@ -546,13 +647,14 @@ export class GameLoop {
       }
 
       const resolved = this.zone === 'surface'
-        ? resolveBoxListCollisions(SURFACE_BOXES, e.x, e.z, e.radius)
+        ? resolveBoxListCollisions(SURFACE_BOXES, e.x, e.z, e.radius, 1.7, this.doors)
         : resolveCircleCollisions(e.x, e.z, e.radius);
       e.x = resolved.x;
       e.z = resolved.z;
 
       e.attackCooldown = Math.max(0, e.attackCooldown - dt);
-      if (dist <= e.attackRange && e.attackCooldown <= 0) {
+      const hitDist = Math.hypot(target.x - e.x, target.z - e.z);
+      if (hitDist <= e.attackRange && e.attackCooldown <= 0 && !bashingDoor) {
         e.attackCooldown = ENEMY_TYPES[e.type]?.attackCooldown || 0.95;
         target.hp = Math.max(0, target.hp - e.damage);
         this.io.to(target.id).emit('playerDamaged', {
@@ -606,6 +708,9 @@ export class GameLoop {
 
     this.io.emit('state', {
       zone: this.zone,
+      dayTime: +this.dayTime.toFixed(4),
+      doors: this.zone === 'surface' ? this.doors : [],
+      vehicles: this.zone === 'surface' ? this.vehicles : [],
       wave: this.wave,
       waveState: this.waveState,
       hostId: this.hostId,

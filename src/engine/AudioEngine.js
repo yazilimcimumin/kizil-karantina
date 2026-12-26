@@ -578,26 +578,97 @@ export class AudioEngine {
   playEnemyScream(distance = 8, isDeath = false) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    const atten = Math.max(0.04, 1 / (1 + distance * 0.1));
+    const atten = Math.max(0.06, 1 / (1 + distance * 0.085));
+    const dur = isDeath ? 0.95 : 0.72 + Math.random() * 0.35;
+
+    // Layer 1: Deep guttural chest vocal chord ("buuğğğh") with vocal-fry AM rattle
+    const baseFreq = isDeath ? 86 : 92 + Math.random() * 28;
     const osc = this.ctx.createOscillator();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(isDeath ? 390 + Math.random() * 140 : 520 + Math.random() * 240, now);
-    osc.frequency.exponentialRampToValueAtTime(isDeath ? 75 : 210 + Math.random() * 110, now + (isDeath ? 0.48 : 0.34));
-    const mod = this.ctx.createOscillator();
-    mod.frequency.setValueAtTime(34 + Math.random() * 18, now);
-    const modG = this.ctx.createGain();
-    modG.gain.setValueAtTime(55, now);
-    mod.connect(modG).connect(osc.frequency);
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(isDeath ? 620 : 1080, now);
-    filter.Q.setValueAtTime(2.6, now);
+    osc.frequency.setValueAtTime(baseFreq * 1.18, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * (isDeath ? 0.45 : 0.68), now + dur);
+
+    // Sub-octave throat rattle (vocal fry)
+    const rattle = this.ctx.createOscillator();
+    rattle.type = 'triangle';
+    rattle.frequency.setValueAtTime(19 + Math.random() * 9, now);
+    const rattleDepth = this.ctx.createGain();
+    rattleDepth.gain.setValueAtTime(22, now);
+    rattle.connect(rattleDepth).connect(osc.frequency);
+
+    // Formant filter shaping (mouth/throat cavity)
+    const f1 = this.ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(isDeath ? 290 : 380 + Math.random() * 140, now);
+    f1.frequency.exponentialRampToValueAtTime(isDeath ? 160 : 230, now + dur);
+    f1.Q.setValueAtTime(2.8, now);
+
+    const g1 = this.ctx.createGain();
+    g1.gain.setValueAtTime(0.001, now);
+    g1.gain.linearRampToValueAtTime(0.36 * atten, now + 0.07);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(f1).connect(g1).connect(this.sfxBus);
+
+    // Layer 2: Wet raspy throat exhalation noise
+    const rasp = this.ctx.createBufferSource();
+    rasp.buffer = this.noiseBuffer;
+    const rf = this.ctx.createBiquadFilter();
+    rf.type = 'bandpass';
+    rf.frequency.setValueAtTime(isDeath ? 520 : 640 + Math.random() * 200, now);
+    rf.frequency.exponentialRampToValueAtTime(260, now + dur);
+    rf.Q.setValueAtTime(2.1, now);
+    const rg = this.ctx.createGain();
+    rg.gain.setValueAtTime(0.001, now);
+    rg.gain.linearRampToValueAtTime(0.24 * atten, now + 0.05);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.92);
+    rasp.connect(rf).connect(rg).connect(this.sfxBus);
+
+    osc.start(now); rattle.start(now); rasp.start(now);
+    osc.stop(now + dur + 0.05); rattle.stop(now + dur + 0.05); rasp.stop(now + dur + 0.05);
+  }
+
+  playDoorBash(broken = false) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const thud = this.ctx.createOscillator();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(115, now);
+    thud.frequency.exponentialRampToValueAtTime(34, now + (broken ? 0.28 : 0.16));
+    const tg = this.ctx.createGain();
+    tg.gain.setValueAtTime(broken ? 0.52 : 0.34, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + (broken ? 0.32 : 0.18));
+    thud.connect(tg).connect(this.sfxBus);
+    thud.start(now);
+    thud.stop(now + 0.34);
+
+    // Wood crack noise
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(broken ? 780 : 480, now);
+    f.Q.setValueAtTime(1.4, now);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(broken ? 0.38 : 0.2, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + (broken ? 0.34 : 0.14));
+    n.connect(f).connect(ng).connect(this.sfxBus);
+    n.start(now);
+    n.stop(now + 0.36);
+  }
+
+  playDoorToggle(opening = true) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(opening ? 190 : 280, now);
+    osc.frequency.exponentialRampToValueAtTime(opening ? 120 : 95, now + 0.14);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.26 * atten, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + (isDeath ? 0.52 : 0.38));
-    osc.connect(filter).connect(g).connect(this.sfxBus);
-    osc.start(now); mod.start(now);
-    osc.stop(now + 0.55); mod.stop(now + 0.55);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g).connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.18);
   }
 
   playPlayerDamage() {

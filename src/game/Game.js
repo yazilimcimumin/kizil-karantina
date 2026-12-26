@@ -138,6 +138,11 @@ export class Game {
     this.hasBattery = false;
     this.hasFuel = false;
     this.evacTimer = 0;
+    this.dayTime = 0.28;
+    this.doorsState = [];
+    this.vehiclesState = [];
+    this.inVehicleId = null;
+    this.carSpeed = 0;
 
     this.keys = new Set();
     this.raycaster = new THREE.Raycaster();
@@ -164,6 +169,21 @@ export class Game {
       onMatchStarted: () => this.onMatchStarted(),
       onZoneChanged: (data) => this.onZoneChanged(data),
       onVoiceAnnounce: (data) => this.onVoiceAnnounce(data),
+      onDoorToggled: (data) => {
+        const d = this.doorsState.find((x) => x.id === data.id);
+        if (d) d.open = data.open;
+        this.audio.playDoorToggle(data.open);
+      },
+      onDoorDamaged: (data) => {
+        const d = this.doorsState.find((x) => x.id === data.id);
+        if (d) {
+          d.hp = data.hp;
+          d.broken = data.broken;
+          if (data.broken) d.open = true;
+        }
+        this.audio.playDoorBash(!!data.broken);
+        if (data.broken) this.hud.addKillFeed('KAPI KIRILDI!', true);
+      },
       onVoiceOffer: (d) => this.voice.handleOffer(d.from, d.offer),
       onVoiceAnswer: (d) => this.voice.handleAnswer(d.from, d.answer),
       onVoiceIce: (d) => this.voice.handleIce(d.from, d.candidate),
@@ -609,6 +629,42 @@ export class Game {
   tryInteract() {
     if (!this.alive) return;
 
+    // 0. Exit vehicle if driving
+    if (this.inVehicleId) {
+      const car = this.vehiclesState.find((v) => v.id === this.inVehicleId);
+      if (car) {
+        this.pos.set(car.x - Math.cos(car.yaw) * 2.2, GAME_CONFIG.PLAYER_HEIGHT, car.z + Math.sin(car.yaw) * 2.2);
+        this.network.sendVehicleUpdate({ id: car.id, x: car.x, z: car.z, yaw: car.yaw, lights: car.lights, driverId: null });
+      }
+      this.inVehicleId = null;
+      this.carSpeed = 0;
+      this.weapon.root.visible = true;
+      return;
+    }
+
+    // 0b. Enter nearby drivable vehicle on surface
+    if (this.zone === 'surface') {
+      for (const v of this.vehiclesState) {
+        if (Math.hypot(v.x - this.pos.x, v.z - this.pos.z) < 3.6) {
+          this.inVehicleId = v.id;
+          this.carSpeed = 0;
+          this.yaw = v.yaw;
+          this.weapon.root.visible = false;
+          this.network.sendVehicleUpdate({ id: v.id, x: v.x, z: v.z, yaw: v.yaw, lights: v.lights, driverId: this.network.id });
+          this.audio.playDoorToggle(true);
+          return;
+        }
+      }
+
+      // 0c. Toggle nearby hinged building door
+      for (const d of this.doorsState) {
+        if (!d.broken && Math.hypot(d.x - this.pos.x, d.z - this.pos.z) < 3.5) {
+          this.network.sendDoorToggle(d.id);
+          return;
+        }
+      }
+    }
+
     // 1. Check nearby pickup
     const pk = this.pickups.findNearest(this.pos.x, this.pos.z, 2.5);
     if (pk) {
@@ -905,6 +961,17 @@ export class Game {
     if (state.zone && state.zone !== this.zone) {
       this.onZoneChanged({ zone: state.zone, players: state.players });
     }
+    if (typeof state.dayTime === 'number') this.dayTime = state.dayTime;
+    if (Array.isArray(state.doors)) {
+      this.doorsState = state.doors;
+      this.surfaceMap.syncDoors(state.doors);
+    }
+    if (Array.isArray(state.vehicles)) {
+      this.vehiclesState = state.vehicles;
+      this.surfaceMap.syncVehicles(
+        state.vehicles.filter((v) => v.id !== this.inVehicleId)
+      );
+    }
     this.hud.updateWave(state.wave, state.remaining, this.evacTimer);
     this.hud.updateSquad(state.players, this.network.id);
 
@@ -1156,6 +1223,28 @@ export class Game {
       if (pk) prompt = `[E] ${pk.cfg.label} AL`;
     }
 
+    // 3b. Door & vehicle prompts on surface
+    if (!prompt && this.inVehicleId) {
+      prompt = '[E] ARAÇTAN İN · [WASD] SÜR · [SPACE] FREN · [F] FAR';
+    }
+    if (!prompt && this.zone === 'surface') {
+      for (const v of this.vehiclesState) {
+        if (Math.hypot(v.x - this.pos.x, v.z - this.pos.z) < 3.6) {
+          prompt = '[E] ARACA BİN';
+          break;
+        }
+      }
+    }
+    if (!prompt && this.zone === 'surface') {
+      for (const d of this.doorsState) {
+        if (!d.broken && Math.hypot(d.x - this.pos.x, d.z - this.pos.z) < 3.5) {
+          const pct = Math.round((d.hp / d.maxHp) * 100);
+          prompt = `[E] KAPIYI ${d.open ? 'KAPAT' : 'AÇ'} · DAYANIKLILIK %${pct}`;
+          break;
+        }
+      }
+    }
+
     // 4. Story node prompt (bunker or surface)
     if (!prompt && this.activeNodeId) {
       const nodeList = this.zone === 'surface' ? SURFACE_STORY_NODES : STORY_NODES;
@@ -1181,6 +1270,66 @@ export class Game {
 
   updatePlayer(dt) {
     if (!this.started || !this.locked || !this.alive) return;
+
+    // Drivable Vehicle physics on the surface city!
+    if (this.inVehicleId) {
+      const car = this.vehiclesState.find((v) => v.id === this.inVehicleId);
+      if (car) {
+        const accel = this.keys.has('KeyW') ? 16 : this.keys.has('KeyS') ? -11 : 0;
+        if (accel !== 0) {
+          this.carSpeed += accel * dt;
+        } else {
+          this.carSpeed *= Math.max(0, 1 - dt * 2.4);
+        }
+        if (this.keys.has('Space')) {
+          this.carSpeed *= Math.max(0, 1 - dt * 6.5);
+        }
+        this.carSpeed = THREE.MathUtils.clamp(this.carSpeed, -9, 19);
+
+        const steer = (this.keys.has('KeyA') ? 1 : 0) - (this.keys.has('KeyD') ? 1 : 0);
+        if (Math.abs(this.carSpeed) > 0.35) {
+          const dir = this.carSpeed >= 0 ? 1 : -1;
+          car.yaw += steer * dir * dt * 1.9;
+        }
+
+        const nx = car.x - Math.sin(car.yaw) * this.carSpeed * dt;
+        const nz = car.z - Math.cos(car.yaw) * this.carSpeed * dt;
+        const res = resolveBoxListCollisions(SURFACE_BOXES, nx, nz, 1.35, 1.2, this.doorsState);
+        if (Math.hypot(res.x - nx, res.z - nz) > 0.08) this.carSpeed *= 0.4;
+        car.x = res.x;
+        car.z = res.z;
+        car.lights = this.flashlightOn;
+
+        // Run over zombies at speed!
+        if (Math.abs(this.carSpeed) > 4.5) {
+          for (const em of this.enemies.values()) {
+            if (Math.hypot(em.group.position.x - car.x, em.group.position.z - car.z) < 2.2) {
+              this.network.sendVehicleHitEnemy(em.id, this.network.id);
+              this.shakeAmt = Math.min(0.08, this.shakeAmt + 0.025);
+            }
+          }
+        }
+
+        const entry = this.surfaceMap.vehicleMeshes.get(car.id);
+        if (entry) {
+          entry.group.position.set(car.x, 0, car.z);
+          entry.group.rotation.y = car.yaw;
+          entry.headBeam.intensity = car.lights ? 38 : 0;
+        }
+
+        this.pos.set(car.x, 1.55, car.z);
+        this.yaw = car.yaw;
+        this.updateContextActions(dt);
+
+        this.netSyncTimer -= dt;
+        if (this.netSyncTimer <= 0) {
+          this.netSyncTimer = 0.05;
+          this.network.sendVehicleUpdate({ id: car.id, x: car.x, z: car.z, yaw: car.yaw, lights: car.lights, driverId: this.network.id });
+          this.network.sendState({ x: this.pos.x, z: this.pos.z, yaw: this.yaw, pitch: this.pitch, flashlight: this.flashlightOn });
+        }
+      }
+      return;
+    }
 
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -1239,7 +1388,7 @@ export class Game {
     }
 
     const resolved = this.zone === 'surface'
-      ? resolveBoxListCollisions(SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS)
+      ? resolveBoxListCollisions(SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS, this.eyeHeight, this.doorsState)
       : resolveCircleCollisions(this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS);
     this.pos.x = resolved.x;
     this.pos.z = resolved.z;
@@ -1359,7 +1508,8 @@ export class Game {
     this.hud.updateMicVu(this.voice.getLevel());
 
     if (this.zone === 'surface') {
-      this.surfaceMap.update(this.elapsed);
+      this.surfaceMap.applyDayNight(this.dayTime, this.scene);
+      this.surfaceMap.update(this.elapsed, dt);
     } else {
       this.map.update(this.elapsed, dt);
     }

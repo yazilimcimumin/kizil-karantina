@@ -57,6 +57,8 @@ export class NetworkClient {
     this.socket.on('matchStarted', (data) => this.handlers.onMatchStarted?.(data));
     this.socket.on('zoneChanged', (data) => this.handlers.onZoneChanged?.(data));
     this.socket.on('voiceAnnounce', (data) => this.handlers.onVoiceAnnounce?.(data));
+    this.socket.on('doorToggled', (data) => this.handlers.onDoorToggled?.(data));
+    this.socket.on('doorDamaged', (data) => this.handlers.onDoorDamaged?.(data));
 
     // Story, Pickup & Victory events
     this.socket.on('storyUpdate', (data) => this.handlers.onStoryUpdate?.(data));
@@ -108,5 +110,17 @@ export class NetworkClient {
 
   sendStartMatch() {
     if (this.connected) this.socket.emit('startMatch');
+  }
+
+  sendDoorToggle(doorId) {
+    if (this.connected) this.socket.emit('doorToggle', { doorId });
+  }
+
+  sendVehicleUpdate(data) {
+    if (this.connected) this.socket.emit('vehicleUpdate', data);
+  }
+
+  sendVehicleHitEnemy(enemyId, driverId) {
+    if (this.connected) this.socket.emit('vehicleHitEnemy', { enemyId, driverId });
   }
 }

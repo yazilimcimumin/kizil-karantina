@@ -414,16 +414,56 @@ export class WeaponViewmodel {
     slide.position.set(0, 0.04, -0.06);
     g.add(slide);
 
-    // Tritium glowing green night sights (centered at y = 0.072)
-    const rearL = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.01, 0.01), new THREE.MeshBasicMaterial({ color: 0x38ff8c }));
-    rearL.position.set(-0.011, 0.066, 0.032);
-    slide.add(rearL);
-    const rearR = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.01, 0.01), new THREE.MeshBasicMaterial({ color: 0x38ff8c }));
-    rearR.position.set(0.011, 0.066, 0.032);
-    slide.add(rearR);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.012, 0.01), new THREE.MeshBasicMaterial({ color: 0xff3b22 }));
-    front.position.set(0, 0.066, -0.155);
-    slide.add(front);
+    // Flush rear U-notch night sight housing (local to slide top: y = 0.019)
+    const rearBase = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.016), this.accentMetal);
+    rearBase.position.set(0, 0.022, 0.088);
+    slide.add(rearBase);
+    const rearPostL = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.012, 0.014), this.accentMetal);
+    rearPostL.position.set(-0.011, 0.030, 0.088);
+    slide.add(rearPostL);
+    const rearPostR = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.012, 0.014), this.accentMetal);
+    rearPostR.position.set(0.011, 0.030, 0.088);
+    slide.add(rearPostR);
+    const rearDotL = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0x38ff8c }));
+    rearDotL.position.set(-0.011, 0.031, 0.0955);
+    slide.add(rearDotL);
+    const rearDotR = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0x38ff8c }));
+    rearDotR.position.set(0.011, 0.031, 0.0955);
+    slide.add(rearDotR);
+
+    // Flush front post with crisp red fiber-optic dot (aligned at y = 0.04 + 0.032 = 0.072!)
+    const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.014, 0.014), this.accentMetal);
+    frontPost.position.set(0, 0.026, -0.094);
+    slide.add(frontPost);
+    const frontDot = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0xff2a3c }));
+    frontDot.position.set(0, 0.031, -0.0865);
+    slide.add(frontDot);
+
+    // Mini slide-mounted RMR reflex sight frame + dead-center glowing red dot (at y = 0.072)
+    const rmrBase = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.006, 0.048), this.accentMetal);
+    rmrBase.position.set(0, 0.022, 0.035);
+    slide.add(rmrBase);
+    const rmrL = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.024, 0.006), this.accentMetal);
+    rmrL.position.set(-0.0155, 0.035, 0.035);
+    slide.add(rmrL);
+    const rmrR = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.024, 0.006), this.accentMetal);
+    rmrR.position.set(0.0155, 0.035, 0.035);
+    slide.add(rmrR);
+    const rmrTop = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.003, 0.006), this.accentMetal);
+    rmrTop.position.set(0, 0.047, 0.035);
+    slide.add(rmrTop);
+    const rmrGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.028, 0.022),
+      new THREE.MeshBasicMaterial({ color: 0x66aaff, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+    );
+    rmrGlass.position.set(0, 0.035, 0.035);
+    slide.add(rmrGlass);
+    const rmrDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0018, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xff2a3c })
+    );
+    rmrDot.position.set(0, 0.032, 0.035);
+    slide.add(rmrDot);
 
     // Matte black cylindrical suppressor
     const supp = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.20, 12), this.accentMetal);

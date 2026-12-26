@@ -1,12 +1,12 @@
 // Synchronized Radio / Emergency System Voice Announcer.
-// Plays a crisp radio squelch chime and speaks Turkish mission briefings
-// simultaneously across all connected players.
-// Works 100% out-of-the-box via Web Speech API (tr-TR) with zero external API keys required.
+// Priority 1: Server-side Gemini TTS (/api/tts) with cached WAV playback & radio chime.
+// Priority 2: Graceful fallback to browser Web Speech API (tr-TR) if offline/unavailable.
 
 export class VoiceAnnouncer {
   constructor(audioEngine) {
     this.audio = audioEngine;
     this.enabled = true;
+    this.currentAudio = null;
     this.cachedVoice = null;
     this.pickVoice();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -25,48 +25,58 @@ export class VoiceAnnouncer {
       null;
   }
 
-  speak(speaker, text) {
+  async speak(speaker, text) {
     if (!this.enabled || !text) return;
     if (this.audio?.muted) return;
 
+    this.stop();
     this.audio?.playRadioSquelch?.();
 
+    // Try Gemini TTS endpoint first
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ speaker, text })
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.volume = Math.max(0.25, Math.min(1, this.audio?.masterVolume ?? 0.8));
+        this.currentAudio = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          if (this.currentAudio === audio) this.currentAudio = null;
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+
+    // Fallback: Web Speech API (tr-TR)
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'tr-TR';
       if (this.cachedVoice) utter.voice = this.cachedVoice;
-
-      // Distinct voice character per speaker
       const sp = (speaker || '').toUpperCase();
-      if (sp.includes('SİSTEM')) {
-        utter.pitch = 0.78;
-        utter.rate = 0.96;
-      } else if (sp.includes('YILMAZ')) {
-        utter.pitch = 0.95;
-        utter.rate = 1.02;
-      } else {
-        utter.pitch = 0.86;
-        utter.rate = 1.0;
-      }
-
-      const masterVol = this.audio?.masterVolume ?? 0.75;
-      utter.volume = Math.max(0.2, Math.min(1, masterVol * 0.95));
-
-      setTimeout(() => {
-        try {
-          window.speechSynthesis.speak(utter);
-        } catch {
-          // ignore browser autoplay blocks gracefully
-        }
-      }, 190);
+      utter.pitch = sp.includes('SİSTEM') ? 0.78 : sp.includes('YILMAZ') ? 0.94 : 0.86;
+      utter.rate = 0.98;
+      utter.volume = Math.max(0.25, Math.min(1, this.audio?.masterVolume ?? 0.8));
+      window.speechSynthesis.speak(utter);
     } catch {
-      // graceful fallback
+      // ignore autoplay blocks gracefully
     }
   }
 
   stop() {
+    if (this.currentAudio) {
+      this.currentAudio.pause();
+      this.currentAudio = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
