@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KIZIL KARANTİNA — Taktiksel LAN FPS</title>
+    <title>KIZIL KARANTİNA v2.0 — Taktiksel LAN FPS</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0d10'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e03526' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e03526'/%3E%3C/svg%3E" />
   </head>
   <body>
     <!-- LOBİ / GİRİŞ EKRANI -->
     <div id="lobby" class="overlay">
       <div class="lobby-card">
-        <div class="eyebrow">SEKTÖR 04 // BİYOLOJİK KİLİTLEME</div>
+        <div class="eyebrow">SEKTÖR 04 // BİYOLOJİK KİLİTLEME v2.0</div>
         <h1 class="title">KIZIL<br /><span>KARANTİNA</span></h1>
-        <p class="subtitle">Çok oyunculu (LAN) taktiksel aksiyon-korku FPS. Tamamen prosedürel PBR, geometri ve Web Audio ses motoru.</p>
+        <p class="subtitle">Çok oyunculu (LAN) hikaye &amp; hayatta kalma FPS. 3 detaylı silah, TLOU dinleme &amp; üretim mekanikleri, dinamik müzik ve sesli sohbet.</p>
 
         <div class="input-row">
           <label for="player-name">OPERATÖR KODU</label>
@@ -26,19 +26,33 @@
         <div class="controls-grid">
           <div><kbd>WASD</kbd> Hareket</div>
           <div><kbd>SHIFT</kbd> Koşma</div>
-          <div><kbd>SOL TIK</kbd> Ateş</div>
-          <div><kbd>SAĞ TIK</kbd> Nişan</div>
-          <div><kbd>R</kbd> Şarjör</div>
-          <div><kbd>F</kbd> Fener</div>
+          <div><kbd>1/2/3</kbd> Silah Seçimi</div>
+          <div><kbd>SAĞ TIK</kbd> Gerçek Nişan (ADS)</div>
+          <div><kbd>Q</kbd> Dinleme Modu</div>
+          <div><kbd>E</kbd> Etkileşim / Kaldır</div>
+          <div><kbd>H</kbd> Sargı Sar (Basılı)</div>
+          <div><kbd>C</kbd> Sargı Üret</div>
+          <div><kbd>F</kbd> Fener + Lazer</div>
           <div><kbd>G</kbd> İşaret Fişeği</div>
-          <div><kbd>SPACE</kbd> Zıplama</div>
+          <div><kbd>V</kbd> Bas-Konuş (Mik)</div>
+          <div><kbd>CTRL</kbd> Eğilme</div>
         </div>
       </div>
     </div>
 
-    <!-- OYUN İÇİ MİNİMAL TAKTİKSEL HUD -->
+    <!-- OYUN İÇİ TLOU TARZI MİNİMAL TAKTİKSEL HUD -->
     <div id="hud" class="hidden">
-      <!-- Üst Orta: Dalga Bilgisi -->
+      <!-- Üst Sol: Sektör, Hikaye Görevi & Takım -->
+      <div class="hud-top-left">
+        <div id="sector-name" class="sector-tag">MERKEZ KARANTİNA</div>
+        <div class="story-box">
+          <div id="story-code" class="story-code">BÖLÜM 01</div>
+          <div id="story-objective" class="story-obj">Jeneratör Odasındaki (BATI) ana şalteri aç [E].</div>
+        </div>
+        <div id="squad-list" class="hud-squad"></div>
+      </div>
+
+      <!-- Üst Orta: Dalga & Tahliye Geri Sayımı -->
       <div class="hud-top-center">
         <div class="wave-chip">
           <span class="lbl">DALGA</span>
@@ -47,13 +61,17 @@
           <span class="lbl">TEHDİT</span>
           <span id="enemies-left" class="val danger">08</span>
         </div>
+        <div id="evac-chip" class="evac-chip hidden">
+          TAHLİYE: <strong id="evac-timer">25s</strong>
+        </div>
       </div>
 
-      <!-- Üst Sol: Takım / LAN Oyuncu Durumu -->
-      <div id="squad-list" class="hud-squad"></div>
-
-      <!-- Üst Sağ: Kill Feed -->
-      <div id="kill-feed" class="hud-killfeed"></div>
+      <!-- Üst Sağ: Kill Feed & Dinleme/Mikrofon Rozetleri -->
+      <div class="hud-top-right">
+        <div id="mic-hud-badge" class="status-pill">MİK: KAPALI [V]</div>
+        <div id="listen-badge" class="status-pill listen hidden">DİNLEME MODU</div>
+        <div id="kill-feed" class="hud-killfeed"></div>
+      </div>
 
       <!-- Orta: Dinamik Crosshair & Hit Marker -->
       <div id="crosshair" class="crosshair">
@@ -70,38 +88,71 @@
         <span class="hm d"></span>
       </div>
 
-      <!-- Dalga Bildirim Bandı -->
+      <!-- Orta Alt: Bağlamsal Etkileşim İstemi & İlerleme Çubuğu -->
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <span id="interact-text">[E] ETKİLEŞİM</span>
+      </div>
+      <div id="action-bar" class="action-bar hidden">
+        <div id="action-label" class="action-lbl">SARGI SARILIYOR...</div>
+        <div class="bar-track thin"><div id="action-fill" class="bar-fill reload"></div></div>
+      </div>
+
+      <!-- Radyo / Hikaye Altyazı Bandı -->
+      <div id="radio-box" class="radio-box hidden">
+        <div id="radio-speaker" class="radio-speaker">KOMUTA // ALFA</div>
+        <div id="radio-text" class="radio-text">Sektör-04 ile temas kesildi...</div>
+      </div>
+
+      <!-- Dalga / Bölüm Bildirim Bandı -->
       <div id="wave-banner" class="wave-banner hidden">
         <div id="wave-banner-title" class="wb-title">DALGA 01</div>
-        <div id="wave-banner-sub" class="wb-sub">KARANTİNA İHLALİ TESPİT EDİLDİ</div>
+        <div id="wave-banner-sub" class="wb-sub">KARANTİNA İHLALİ</div>
       </div>
 
       <!-- Düşme Bildirimi -->
       <div id="downed-msg" class="downed-msg hidden">
-        DÜŞTÜN — TAKIM ARKADAŞLARI BEKLENİYOR
+        DÜŞTÜN — TAKIM ARKADAŞININ [E] İLE KALDIRMASI BEKLENİYOR
       </div>
 
-      <!-- Alt Sol: Can & Kondisyon -->
+      <!-- Alt Sol: TLOU Tarzı Minimalist Çembersel Can & Malzeme -->
       <div class="hud-bottom-left">
-        <div class="vital-row">
-          <span class="vital-lbl">HP</span>
-          <span id="hp-val" class="vital-num">100</span>
+        <div class="tlou-health-wrap">
+          <svg class="hp-ring" viewBox="0 0 64 64">
+            <circle class="ring-bg" cx="32" cy="32" r="26" />
+            <circle id="hp-arc" class="ring-fg" cx="32" cy="32" r="26" />
+          </svg>
+          <span id="hp-val" class="ring-num">100</span>
         </div>
-        <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
-        <div class="bar-track thin"><div id="stamina-fill" class="bar-fill stam"></div></div>
-        <div class="meta-row">
-          <span>FENER [F]: <strong id="flashlight-state">AÇIK</strong></span>
-          <span>FİŞEK [G]: <strong id="flare-count" class="red">3</strong></span>
+        <div class="vitals-side">
+          <div class="bar-track thin"><div id="hp-fill" class="bar-fill hp"></div></div>
+          <div class="bar-track thin"><div id="stamina-fill" class="bar-fill stam"></div></div>
+          <div class="supply-row">
+            <span title="Sargı Bezi (H)">✚ <strong id="bandage-count">1</strong></span>
+            <span title="Alkol">◈ <strong id="alcohol-count">1</strong></span>
+            <span title="Bez">◫ <strong id="rag-count">1</strong></span>
+            <span title="İşaret Fişeği (G)">✦ <strong id="flare-count" class="red">4</strong></span>
+          </div>
+          <div class="meta-mini">
+            <span>[H] SAR · [C] ÜRET · FENER [F]: <strong id="flashlight-state">AÇIK</strong></span>
+          </div>
         </div>
       </div>
 
-      <!-- Alt Sağ: Silah & Mermi -->
+      <!-- Alt Sağ: Silah Yuvaları & Mermi -->
       <div class="hud-bottom-right">
-        <div class="weapon-name">M4-KR TAC // 5.56</div>
+        <div class="weapon-slots">
+          <span id="slot-rifle" class="w-slot selected">1 M4-KR</span>
+          <span id="slot-shotgun" class="w-slot">2 KR-870</span>
+          <span id="slot-pistol" class="w-slot">3 P9-S</span>
+        </div>
+        <div class="weapon-header">
+          <span id="weapon-name" class="weapon-name">M4-KR TAC</span>
+          <span id="weapon-caliber" class="weapon-cal">5.56 NATO</span>
+        </div>
         <div class="ammo-row">
           <span id="ammo-mag" class="ammo-mag">30</span>
           <span class="ammo-slash">/</span>
-          <span id="ammo-reserve" class="ammo-reserve">180</span>
+          <span id="ammo-reserve" class="ammo-reserve">150</span>
         </div>
         <div id="reload-bar" class="bar-track thin hidden">
           <div id="reload-fill" class="bar-fill reload"></div>
@@ -109,25 +160,39 @@
       </div>
     </div>
 
-    <!-- DURAKLATMA EKRANI -->
+    <!-- DURAKLATMA & SES / MİKROFON AYARLARI -->
     <div id="pause-overlay" class="overlay hidden">
       <div class="pause-card">
         <div class="eyebrow">DURAKLATILDI</div>
         <h2>SAHA BEKLEMEDE</h2>
         <div class="btn-group">
           <button id="btn-resume" class="btn-primary">DEVAM ET</button>
-          <button id="btn-mute" class="btn-secondary">SES: AÇIK</button>
+          <button id="btn-mute" class="btn-secondary">SES: AÇIK [M]</button>
+          <button id="btn-music" class="btn-secondary">MÜZİK: AÇIK [N]</button>
+          <button id="btn-mic" class="btn-secondary">MİKROFONU AÇ (SESLİ SOHBET)</button>
+          <button id="btn-open-mic" class="btn-secondary">MOD: BAS-KONUŞ [V]</button>
         </div>
+        <div class="mic-note">Mikrofon durumu: <strong id="mic-status">KAPALI</strong></div>
       </div>
     </div>
 
-    <!-- OYUN SONU EKRANI -->
+    <!-- OYUN SONU -->
     <div id="gameover-overlay" class="overlay hidden">
       <div class="pause-card danger-card">
         <div class="eyebrow">KARANTİNA KAYBEDİLDİ</div>
         <h2>TAKIM DÜŞTÜ</h2>
         <p id="gameover-wave" class="subtitle">DALGA 1</p>
         <button id="btn-restart" class="btn-primary">YENİDEN BAŞLAT</button>
+      </div>
+    </div>
+
+    <!-- ZAFER / TAHLİYE -->
+    <div id="victory-overlay" class="overlay hidden">
+      <div class="pause-card victory-card">
+        <div class="eyebrow">TAHLİYE BAŞARILI</div>
+        <h2>SEKTÖR-04 TEMİZ</h2>
+        <div id="victory-stats" class="victory-stats"></div>
+        <button id="btn-victory-restart" class="btn-primary">YENİ OPERASYON</button>
       </div>
     </div>
 

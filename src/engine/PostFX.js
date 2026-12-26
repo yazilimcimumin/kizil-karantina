@@ -8,10 +8,11 @@ const TacticalFilmShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uGrain: { value: 0.055 },
-    uVignette: { value: 0.58 },
-    uChromatic: { value: 0.0012 },
-    uDamage: { value: 0.0 }
+    uGrain: { value: 0.048 },
+    uVignette: { value: 0.52 },
+    uChromatic: { value: 0.0009 },
+    uDamage: { value: 0.0 },
+    uListen: { value: 0.0 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -27,6 +28,7 @@ const TacticalFilmShader = {
     uniform float uVignette;
     uniform float uChromatic;
     uniform float uDamage;
+    uniform float uListen;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -37,27 +39,37 @@ const TacticalFilmShader = {
       vec2 center = vUv - 0.5;
       float dist = length(center);
 
-      // Radial Chromatic Aberration (intensifies on gunshots & damage)
-      vec2 dir = center * uChromatic * (1.0 + dist * 2.4);
+      // Radial Chromatic Aberration (spikes on shots, damage, explosions)
+      vec2 dir = center * uChromatic * (1.0 + dist * 2.2);
       float r = texture2D(tDiffuse, vUv + dir).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - dir).b;
       vec3 color = vec3(r, g, b);
 
-      // Subtle gritty cinema film grain
+      // TLOU-style Listen Mode desaturation + acoustic sonar ring pulse
+      if (uListen > 0.01) {
+        float lum = dot(color, vec3(0.299, 0.587, 0.114));
+        vec3 listenCol = vec3(lum * 0.72, lum * 0.82, lum * 0.92);
+        float ring = smoothstep(0.03, 0.0, abs(fract(dist * 3.0 - uTime * 0.75) - 0.5));
+        listenCol += vec3(0.18, 0.25, 0.30) * ring * uListen * 0.45;
+        color = mix(color, listenCol, uListen * 0.88);
+      }
+
+      // Gritty cinema film grain
       float grain = (rand(vUv * 850.0 + fract(uTime * 13.7)) - 0.5) * uGrain;
       color += grain;
 
-      // Cold-dark tactical color grade (subtle shadow lift + crisp contrast)
-      color = mix(color, color * vec3(0.96, 1.0, 1.03), 0.18);
+      // Subtle cool-tactical cinematic grade
+      color = mix(color, color * vec3(0.97, 1.0, 1.03), 0.14);
 
-      // Vignette
-      float vig = smoothstep(0.88, 0.24, dist * (1.0 + uVignette * 0.45));
-      color *= mix(1.0, vig, uVignette);
+      // Vignette (tightens during Listen Mode)
+      float vigStrength = uVignette + uListen * 0.32;
+      float vig = smoothstep(0.92, 0.22, dist * (1.0 + vigStrength * 0.42));
+      color *= mix(1.0, vig, vigStrength);
 
-      // Damage crimson pulse around edges
-      float redEdge = smoothstep(0.18, 0.86, dist) * uDamage;
-      color = mix(color, vec3(0.68, 0.03, 0.03), redEdge * 0.72);
+      // Damage crimson pulse around screen edges
+      float redEdge = smoothstep(0.2, 0.88, dist) * uDamage;
+      color = mix(color, vec3(0.72, 0.03, 0.03), redEdge * 0.74);
 
       gl_FragColor = vec4(max(color, 0.0), 1.0);
     }
@@ -76,9 +88,9 @@ export class PostFX {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(size.x, size.y),
-      0.36, // strength: crisp glow on muzzle flash, sirens, flares, eyes
-      0.42, // radius
-      0.86  // threshold: only true emissive highlights bloom
+      0.34, // crisp selective bloom
+      0.42,
+      0.86
     );
     this.composer.addPass(this.bloomPass);
 
@@ -87,10 +99,11 @@ export class PostFX {
 
     this.chromaticImpulse = 0;
     this.damageImpulse = 0;
+    this.listenAmt = 0;
   }
 
   addChromaticKick(amount = 0.008) {
-    this.chromaticImpulse = Math.min(0.022, this.chromaticImpulse + amount);
+    this.chromaticImpulse = Math.min(0.024, this.chromaticImpulse + amount);
   }
 
   addDamagePulse(amount = 0.9) {
@@ -102,9 +115,14 @@ export class PostFX {
     this.bloomPass.resolution.set(width, height);
   }
 
-  render(elapsed, dt, hpRatio = 1) {
-    this.chromaticImpulse = Math.max(0, this.chromaticImpulse - dt * 0.032);
+  render(elapsed, dt, hpRatio = 1, listenActive = false) {
+    this.chromaticImpulse = Math.max(0, this.chromaticImpulse - dt * 0.034);
     this.damageImpulse = Math.max(0, this.damageImpulse - dt * 1.45);
+    this.listenAmt = THREE.MathUtils.lerp(
+      this.listenAmt,
+      listenActive ? 1 : 0,
+      Math.min(1, dt * 8)
+    );
 
     const lowHpPulse =
       hpRatio < 0.42
@@ -112,8 +130,9 @@ export class PostFX {
         : 0;
 
     this.filmPass.uniforms.uTime.value = elapsed;
-    this.filmPass.uniforms.uChromatic.value = 0.001 + this.chromaticImpulse + lowHpPulse * 0.004;
+    this.filmPass.uniforms.uChromatic.value = 0.0008 + this.chromaticImpulse + lowHpPulse * 0.004;
     this.filmPass.uniforms.uDamage.value = Math.min(1, this.damageImpulse + lowHpPulse);
+    this.filmPass.uniforms.uListen.value = this.listenAmt;
 
     this.composer.render();
   }

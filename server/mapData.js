@@ -1,114 +1,215 @@
-// Shared bunker map layout (64m x 64m underground quarantine sector)
-// Origin (0,0) is the central decontamination atrium.
+// Shared bunker map layout (68m x 68m underground Sector-04 quarantine facility)
+// Named interconnected wings:
+// - CENTER (0, 0): Merkez Karantina Atrium (raised decontamination platform, console, observation glass)
+// - WEST (-22, 0): Jeneratör Odası (power turbine, spinning coils, breaker panel)
+// - EAST (+22, 0): LAB-A Biyoloji Laboratuvarı (surgical tables, glowing bio-capsules, data terminal)
+// - SOUTH (0, +21): Depo & Silah Odası (racks, stacked crates, oil drums, sandbags)
+// - NORTH (0, -24): Tahliye Asansörü (heavy blast doors, green evac beacons)
 
-export const MAP_HALF = 32;
-export const WALL_HEIGHT = 5.4;
+export const MAP_HALF = 34;
+export const WALL_HEIGHT = 5.6;
 
 // Axis-aligned wall and obstacle boxes: { x, z, w, d, h, type }
-// type: 'outer' | 'wall' | 'pillar' | 'crate' | 'barricade' | 'console'
 export const MAP_BOXES = [
   // Outer perimeter walls
-  { x: 0, z: -MAP_HALF, w: MAP_HALF * 2 + 1, d: 1.4, h: WALL_HEIGHT, type: 'outer' },
-  { x: 0, z: MAP_HALF, w: MAP_HALF * 2 + 1, d: 1.4, h: WALL_HEIGHT, type: 'outer' },
-  { x: -MAP_HALF, z: 0, w: 1.4, d: MAP_HALF * 2 + 1, h: WALL_HEIGHT, type: 'outer' },
-  { x: MAP_HALF, z: 0, w: 1.4, d: MAP_HALF * 2 + 1, h: WALL_HEIGHT, type: 'outer' },
+  { x: 0, z: -MAP_HALF, w: MAP_HALF * 2 + 1.4, d: 1.6, h: WALL_HEIGHT, type: 'outer' },
+  { x: 0, z: MAP_HALF, w: MAP_HALF * 2 + 1.4, d: 1.6, h: WALL_HEIGHT, type: 'outer' },
+  { x: -MAP_HALF, z: 0, w: 1.6, d: MAP_HALF * 2 + 1.4, h: WALL_HEIGHT, type: 'outer' },
+  { x: MAP_HALF, z: 0, w: 1.6, d: MAP_HALF * 2 + 1.4, h: WALL_HEIGHT, type: 'outer' },
 
-  // Central atrium pillars (symmetrical with wide sightlines)
-  { x: -8, z: -8, w: 2.0, d: 2.0, h: WALL_HEIGHT, type: 'pillar' },
-  { x: 8, z: -8, w: 2.0, d: 2.0, h: WALL_HEIGHT, type: 'pillar' },
-  { x: -8, z: 8, w: 2.0, d: 2.0, h: WALL_HEIGHT, type: 'pillar' },
-  { x: 8, z: 8, w: 2.0, d: 2.0, h: WALL_HEIGHT, type: 'pillar' },
+  // Central atrium pillars (reinforced structural columns)
+  { x: -9.5, z: -9.5, w: 2.1, d: 2.1, h: WALL_HEIGHT, type: 'pillar' },
+  { x: 9.5, z: -9.5, w: 2.1, d: 2.1, h: WALL_HEIGHT, type: 'pillar' },
+  { x: -9.5, z: 9.5, w: 2.1, d: 2.1, h: WALL_HEIGHT, type: 'pillar' },
+  { x: 9.5, z: 9.5, w: 2.1, d: 2.1, h: WALL_HEIGHT, type: 'pillar' },
 
-  // Inner quarantine blast partitions (creating 4 dark flanking corridors)
-  // North sector
-  { x: -13, z: -16, w: 10, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  { x: 13, z: -16, w: 10, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  // South sector
-  { x: -13, z: 16, w: 10, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  { x: 13, z: 16, w: 10, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  // West sector
-  { x: -16, z: -6, w: 1.2, d: 9, h: WALL_HEIGHT, type: 'wall' },
-  { x: -16, z: 6, w: 1.2, d: 9, h: WALL_HEIGHT, type: 'wall' },
-  // East sector
-  { x: 16, z: -6, w: 1.2, d: 9, h: WALL_HEIGHT, type: 'wall' },
-  { x: 16, z: 6, w: 1.2, d: 9, h: WALL_HEIGHT, type: 'wall' },
+  // Room divider walls with wide tactical archways (doorways ~7m wide)
+  // North divider (separating Atrium from Evac corridor)
+  { x: -15.5, z: -15.5, w: 12, d: 1.3, h: WALL_HEIGHT, type: 'wall' },
+  { x: 15.5, z: -15.5, w: 12, d: 1.3, h: WALL_HEIGHT, type: 'wall' },
+  // South divider (separating Atrium from Armory/Storage)
+  { x: -15.5, z: 15.5, w: 12, d: 1.3, h: WALL_HEIGHT, type: 'wall' },
+  { x: 15.5, z: 15.5, w: 12, d: 1.3, h: WALL_HEIGHT, type: 'wall' },
+  // West divider (separating Atrium from Generator Room)
+  { x: -15.5, z: -9.2, w: 1.3, d: 11.4, h: WALL_HEIGHT, type: 'wall' },
+  { x: -15.5, z: 9.2, w: 1.3, d: 11.4, h: WALL_HEIGHT, type: 'wall' },
+  // East divider (separating Atrium from LAB-A)
+  { x: 15.5, z: -9.2, w: 1.3, d: 11.4, h: WALL_HEIGHT, type: 'wall' },
+  { x: 15.5, z: 9.2, w: 1.3, d: 11.4, h: WALL_HEIGHT, type: 'wall' },
 
-  // Outer wing dividers
-  { x: -24, z: -24, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  { x: 24, z: -24, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  { x: -24, z: 24, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
-  { x: 24, z: 24, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
+  // Outer wing corner ribs
+  { x: -24.5, z: -22.5, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
+  { x: 24.5, z: -22.5, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
+  { x: -24.5, z: 22.5, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
+  { x: 24.5, z: 22.5, w: 5.5, d: 1.2, h: WALL_HEIGHT, type: 'wall' },
 
-  // Central decontamination console / tactical cover
-  { x: 0, z: -3.2, w: 3.4, d: 1.1, h: 1.2, type: 'console' },
-  { x: 0, z: 3.2, w: 3.4, d: 1.1, h: 1.2, type: 'barricade' },
+  // Center Atrium: Central decontamination console & tactical low barricades
+  { x: 0, z: -3.8, w: 3.4, d: 1.15, h: 1.2, type: 'console' },
+  { x: 0, z: 3.8, w: 3.4, d: 1.15, h: 1.2, type: 'barricade' },
+  { x: -5.8, z: 0, w: 1.4, d: 2.4, h: 1.35, type: 'crate' },
+  { x: 5.8, z: 0, w: 1.4, d: 2.4, h: 1.35, type: 'crate' },
 
-  // Tactical supply crates & cover
-  { x: -5.2, z: 0, w: 1.5, d: 2.2, h: 1.35, type: 'crate' },
-  { x: 5.2, z: 0, w: 1.5, d: 2.2, h: 1.35, type: 'crate' },
-  { x: -12, z: -12.5, w: 1.8, d: 1.8, h: 1.4, type: 'crate' },
-  { x: 12, z: -12.5, w: 1.8, d: 1.8, h: 1.4, type: 'crate' },
-  { x: -12, z: 12.5, w: 1.8, d: 1.8, h: 1.4, type: 'crate' },
-  { x: 12, z: 12.5, w: 1.8, d: 1.8, h: 1.4, type: 'crate' },
-  { x: 0, z: -21, w: 3.6, d: 1.2, h: 1.3, type: 'barricade' },
-  { x: 0, z: 21, w: 3.6, d: 1.2, h: 1.3, type: 'barricade' },
-  { x: -22, z: 0, w: 1.2, d: 3.6, h: 1.3, type: 'barricade' },
-  { x: 22, z: 0, w: 1.2, d: 3.6, h: 1.3, type: 'barricade' },
-  { x: -24, z: -10, w: 2.0, d: 2.0, h: 1.6, type: 'crate' },
-  { x: 24, z: -10, w: 2.0, d: 2.0, h: 1.6, type: 'crate' },
-  { x: -24, z: 10, w: 2.0, d: 2.0, h: 1.6, type: 'crate' },
-  { x: 24, z: 10, w: 2.0, d: 2.0, h: 1.6, type: 'crate' }
+  // WEST: Generator Room machinery & breaker cabinets
+  { x: -24.2, z: -6.2, w: 3.8, d: 6.2, h: 2.6, type: 'generator' },
+  { x: -24.2, z: 6.2, w: 3.8, d: 6.2, h: 2.6, type: 'generator' },
+  { x: -31.8, z: 0, w: 1.4, d: 4.8, h: 2.3, type: 'breaker' },
+  { x: -20.5, z: 0, w: 1.2, d: 2.6, h: 1.15, type: 'barricade' },
+
+  // EAST: LAB-A Biology Laboratory tables & specimen capsules
+  { x: 23.2, z: -5.2, w: 3.6, d: 1.5, h: 1.05, type: 'labtable' },
+  { x: 23.2, z: 5.2, w: 3.6, d: 1.5, h: 1.05, type: 'labtable' },
+  { x: 28.8, z: -6.2, w: 1.8, d: 1.8, h: 3.6, type: 'biocapsule' },
+  { x: 28.8, z: 6.2, w: 1.8, d: 1.8, h: 3.6, type: 'biocapsule' },
+  { x: 29.8, z: 0, w: 1.5, d: 3.2, h: 1.35, type: 'console' },
+
+  // SOUTH: Depo & Silah Odası (Armory storage racks & stacked crates)
+  { x: -6.2, z: 22.8, w: 2.2, d: 2.2, h: 1.65, type: 'crate' },
+  { x: 6.2, z: 22.8, w: 2.2, d: 2.2, h: 1.65, type: 'crate' },
+  { x: -10.5, z: 26.5, w: 4.8, d: 1.6, h: 2.8, type: 'rack' },
+  { x: 10.5, z: 26.5, w: 4.8, d: 1.6, h: 2.8, type: 'rack' },
+  { x: 0, z: 20.5, w: 3.6, d: 1.15, h: 1.2, type: 'barricade' },
+
+  // NORTH: Evac Elevator bunker blast barricade
+  { x: -4.2, z: -23.5, w: 2.2, d: 1.2, h: 1.25, type: 'barricade' },
+  { x: 4.2, z: -23.5, w: 2.2, d: 1.2, h: 1.25, type: 'barricade' },
+  { x: 0, z: -32.2, w: 7.4, d: 1.2, h: 4.4, type: 'evacdoor' }
 ];
 
-// Player spawn points around center atrium
+// Named sector regions for subtle HUD location indicator
+export const SECTORS = [
+  { name: 'TAHLİYE ASANSÖRÜ', minX: -12, maxX: 12, minZ: -34, maxZ: -16 },
+  { name: 'JENERATÖR ODASI', minX: -34, maxX: -16, minZ: -15, maxZ: 15 },
+  { name: 'LAB-A // BİYOLOJİ', minX: 16, maxX: 34, minZ: -15, maxZ: 15 },
+  { name: 'DEPO & SİLAH ODASI', minX: -16, maxX: 16, minZ: 16, maxZ: 34 },
+  { name: 'MERKEZ KARANTİNA', minX: -16, maxX: 16, minZ: -16, maxZ: 16 }
+];
+
+export function getSectorName(x, z) {
+  for (const s of SECTORS) {
+    if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) return s.name;
+  }
+  return 'KARANTİNA KORİDORU';
+}
+
+// Player spawn points inside Central Atrium facing north toward main corridor & evac sign
 export const PLAYER_SPAWNS = [
-  { x: -2.2, z: 5.8, yaw: 0 },
-  { x: 2.2, z: 5.8, yaw: 0 },
-  { x: -2.6, z: -5.8, yaw: Math.PI },
-  { x: 2.6, z: -5.8, yaw: Math.PI }
+  { x: -2.0, z: 6.2, yaw: 0 },
+  { x: 2.0, z: 6.2, yaw: 0 },
+  { x: -4.2, z: 6.2, yaw: -0.2 },
+  { x: 4.2, z: 6.2, yaw: 0.2 }
 ];
 
-// Enemy breach points deep in dark outer corridors
+// Enemy breach points deep in outer wings
 export const ENEMY_SPAWNS = [
-  { x: 0, z: -28.5 },
-  { x: -18, z: -28.5 },
-  { x: 18, z: -28.5 },
-  { x: 0, z: 28.5 },
-  { x: -18, z: 28.5 },
-  { x: 18, z: 28.5 },
-  { x: -28.5, z: -14 },
-  { x: -28.5, z: 14 },
-  { x: 28.5, z: -14 },
-  { x: 28.5, z: 14 },
-  { x: -28.5, z: 0 },
-  { x: 28.5, z: 0 }
+  { x: -12, z: -30.5 },
+  { x: 12, z: -30.5 },
+  { x: -28.5, z: -26.5 },
+  { x: 28.5, z: -26.5 },
+  { x: -29.5, z: -14 },
+  { x: -29.5, z: 14 },
+  { x: 29.5, z: -14 },
+  { x: 29.5, z: 14 },
+  { x: -26, z: 29.5 },
+  { x: 26, z: 29.5 },
+  { x: 0, z: 30.8 }
 ];
 
-// Emergency rotating red siren light positions
+// Emergency rotating red siren positions
 export const SIREN_POSITIONS = [
-  { x: 0, y: 4.85, z: -14 },
-  { x: 0, y: 4.85, z: 14 },
-  { x: -19, y: 4.85, z: 0 },
-  { x: 19, y: 4.85, z: 0 }
+  { x: 0, y: 5.0, z: -14.2 },
+  { x: 0, y: 5.0, z: 14.2 },
+  { x: -19, y: 5.0, z: 0 },
+  { x: 19, y: 5.0, z: 0 }
 ];
 
-// Overhead cold fluorescent bunker lights (some flicker for horror atmosphere)
+// Overhead cold/warm industrial fluorescent lights
 export const CEILING_LIGHTS = [
-  { x: 0, z: 0, intensity: 28, color: 0xd9ecff, flicker: false },
-  { x: -8, z: 0, intensity: 14, color: 0xc2d8e8, flicker: true },
-  { x: 8, z: 0, intensity: 14, color: 0xc2d8e8, flicker: true },
-  { x: 0, z: -10, intensity: 16, color: 0xbcd4e6, flicker: false },
-  { x: 0, z: 10, intensity: 16, color: 0xbcd4e6, flicker: true },
-  { x: -22, z: -18, intensity: 12, color: 0xaabec9, flicker: true },
-  { x: 22, z: -18, intensity: 10, color: 0xff6e52, flicker: true },
-  { x: -22, z: 18, intensity: 10, color: 0xff6e52, flicker: true },
-  { x: 22, z: 18, intensity: 12, color: 0xaabec9, flicker: false }
+  { x: 0, z: 0, intensity: 46, color: 0xdff0ff, flicker: false, dist: 30 },
+  { x: -8, z: 0, intensity: 22, color: 0xc2d8e8, flicker: true, dist: 24 },
+  { x: 8, z: 0, intensity: 22, color: 0xc2d8e8, flicker: true, dist: 24 },
+  { x: 0, z: -11, intensity: 28, color: 0xd0e4f5, flicker: false, dist: 26 },
+  { x: 0, z: 11, intensity: 26, color: 0xd0e4f5, flicker: true, dist: 26 },
+  // West Generator Room: warm amber industrial lamps
+  { x: -24, z: 0, intensity: 36, color: 0xffc278, flicker: true, dist: 26 },
+  { x: -28, z: -10, intensity: 20, color: 0xff8c42, flicker: false, dist: 22 },
+  // East LAB-A: sterile teal/cold surgical glow
+  { x: 24, z: 0, intensity: 40, color: 0xa2f5dc, flicker: false, dist: 28 },
+  { x: 26, z: 10, intensity: 20, color: 0x72e6c8, flicker: true, dist: 22 },
+  // South Armory: dim amber work lights
+  { x: 0, z: 24, intensity: 34, color: 0xffcf88, flicker: false, dist: 28 },
+  // North Evac Elevator: crisp green/cool beacon zone
+  { x: 0, z: -26, intensity: 38, color: 0x8ef5b4, flicker: false, dist: 26 }
 ];
 
-/**
- * Push a circle (x, z, radius) out of all map AABBs.
- * Used identically on client (player physics) and server (enemy AI).
- */
+// Interactive Story Objectives (linked with STORY_STAGES in constants.js)
+export const STORY_NODES = [
+  { id: 'gen_switch', stage: 0, x: -30.2, y: 1.4, z: 0, label: 'ANA JENERATÖR ŞALTERİ [E]', color: 0xffaa22 },
+  { id: 'lab_terminal', stage: 1, x: 28.2, y: 1.45, z: 0, label: 'LAB-A VERİ TERMİNALİ [E]', color: 0x38f2c0 },
+  { id: 'serum_capsule', stage: 2, x: 27.6, y: 1.5, z: -5.4, label: 'KIRMIZI SERUMU AL [E]', color: 0xff3b2a },
+  { id: 'center_console', stage: 2, sub: 'deliver', x: 0, y: 1.4, z: -2.4, label: 'SERUMU KİLİTLE [E]', color: 0xff3b2a },
+  { id: 'evac_elevator', stage: 4, x: 0, y: 1.6, z: -30.2, label: 'TAHLİYE ASANSÖRÜNE BİN [E]', color: 0x42e695 }
+];
+
+// Audio/text story datapads scattered for atmosphere & lore
+export const LORE_PADS = [
+  {
+    id: 'log_1',
+    x: 4.9, z: -1.1,
+    title: 'KAYIT #01 // KARANTİNA EMRİ',
+    speaker: 'GÜVENLİK ŞEFİ KAYA',
+    text: '14:22 — Dış kapıları kaynakla kapattık. Alt kattan gelen sesler normal değil. LAB-A ekibi içeride mahsur.'
+  },
+  {
+    id: 'log_2',
+    x: -20.5, z: -2.1,
+    title: 'KAYIT #02 // SİSTEM ARIZASI',
+    speaker: 'BAŞ MÜHENDİS DEMİR',
+    text: 'Ana jeneratör aşırı yüklenme nedeniyle kilitlendi. Şalteri manuel indirirseniz tüm katın projektörleri geri gelir.'
+  },
+  {
+    id: 'log_3',
+    x: 23.2, z: -6.4,
+    title: 'KAYIT #03 // KIRMIZI SPOR',
+    speaker: 'DR. YILMAZ',
+    text: 'Örnek-09 ışığa ve yüksek sese karşı aşırı duyarlı. Kırmızı işaret fişekleri görüşü artırıyor ama sürüyü de çekiyor.'
+  }
+];
+
+// Collectible TLOU-style tactical supplies
+export const PICKUP_SPAWNS = [
+  { id: 'p1', type: 'ammo', x: -5.4, z: 22.8 },
+  { id: 'p2', type: 'bandage', x: 5.4, z: 22.8 },
+  { id: 'p3', type: 'alcohol', x: 23.2, z: 3.6 },
+  { id: 'p4', type: 'rag', x: -20.8, z: 3.2 },
+  { id: 'p5', type: 'flare', x: 0, z: 22.2 },
+  { id: 'p6', type: 'ammo', x: -12, z: -12 },
+  { id: 'p7', type: 'bandage', x: 12, z: -12 },
+  { id: 'p8', type: 'alcohol', x: -12, z: 12 },
+  { id: 'p9', type: 'rag', x: 12, z: 12 },
+  { id: 'p10', type: 'ammo', x: 23.2, z: -3.5 },
+  { id: 'p11', type: 'flare', x: -27.5, z: -10.5 },
+  { id: 'p12', type: 'bandage', x: 0, z: -20.5 }
+];
+
+// Water puddles with animated drip ripple positions
+export const WATER_PUDDLES = [
+  { x: 0, z: 0, r: 2.8 },
+  { x: -7.5, z: 3.5, r: 2.1 },
+  { x: 7.2, z: -4.2, r: 2.2 },
+  { x: -22, z: -0.5, r: 2.5 },
+  { x: 21.5, z: 0.5, r: 2.3 },
+  { x: 0, z: -18.5, r: 2.6 },
+  { x: 0, z: 18.0, r: 2.1 }
+];
+
+// Rotating ceiling fans
+export const CEILING_FANS = [
+  { x: 0, z: 0 },
+  { x: -24, z: 0 },
+  { x: 24, z: 0 },
+  { x: 0, z: 24 }
+];
+
 export function resolveCircleCollisions(x, z, radius, yHeight = 1.7) {
   let nx = x;
   let nz = z;
@@ -135,7 +236,6 @@ export function resolveCircleCollisions(x, z, radius, yHeight = 1.7) {
         nx += (dx / dist) * push;
         nz += (dz / dist) * push;
       } else {
-        // Inside box center fallback: push out along shortest axis
         const penLeft = Math.abs(nx - minX);
         const penRight = Math.abs(maxX - nx);
         const penTop = Math.abs(nz - minZ);
@@ -150,29 +250,4 @@ export function resolveCircleCollisions(x, z, radius, yHeight = 1.7) {
   }
 
   return { x: nx, z: nz };
-}
-
-/**
- * Simple 2D line-of-sight check against solid tall walls for AI/bullet checks.
- */
-export function hasLineOfSight(ax, az, bx, bz) {
-  const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.8);
-  for (let s = 1; s < steps; s++) {
-    const t = s / steps;
-    const px = ax + (bx - ax) * t;
-    const pz = az + (bz - az) * t;
-    for (let i = 0; i < MAP_BOXES.length; i++) {
-      const b = MAP_BOXES[i];
-      if (b.h < 2.2) continue; // ignore low cover
-      if (
-        px >= b.x - b.w * 0.5 &&
-        px <= b.x + b.w * 0.5 &&
-        pz >= b.z - b.d * 0.5 &&
-        pz <= b.z + b.d * 0.5
-      ) {
-        return false;
-      }
-    }
-  }
-  return true;
 }

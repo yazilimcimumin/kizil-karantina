@@ -1,89 +1,225 @@
 export const GAME_CONFIG = {
   TITLE: 'KIZIL KARANTİNA',
-  VERSION: '1.0.0',
+  SUBTITLE: 'SEKTÖR 04 // BİYOLOJİK KİLİTLEME',
+  VERSION: '2.0.0',
   PORT: 3000,
   HOST: '0.0.0.0',
   MAX_PLAYERS: 4,
   TICK_RATE: 20, // Server simulation ticks per second
-  PLAYER_RADIUS: 0.48,
+  PLAYER_RADIUS: 0.45,
   PLAYER_HEIGHT: 1.72,
-  PLAYER_SPEED: 5.4,
-  PLAYER_SPRINT_SPEED: 8.6,
+  PLAYER_CROUCH_HEIGHT: 1.12,
+  PLAYER_SPEED: 5.2,
+  PLAYER_CROUCH_SPEED: 2.8,
+  PLAYER_SPRINT_SPEED: 8.4,
   PLAYER_MAX_HP: 100,
   PLAYER_MAX_STAMINA: 100,
   GRAVITY: 22,
-  JUMP_SPEED: 7.2,
-  FLARE_MAX: 3,
-  FLARE_DURATION: 22, // seconds
-  RESPAWN_DELAY: 5, // seconds if teammates alive
-  WAVE_BREAK_TIME: 6, // seconds between waves
+  JUMP_SPEED: 7.0,
+  FLARE_MAX: 4,
+  FLARE_DURATION: 26,
+  RESPAWN_DELAY: 14, // seconds if teammates alive (or instant revive with E!)
+  REVIVE_TIME: 2.6, // hold E near downed teammate
+  REVIVE_RANGE: 2.9,
+  HEAL_TIME: 2.4, // hold H to wrap bandage/medkit
+  HEAL_AMOUNT: 55,
+  WAVE_BREAK_TIME: 7,
+  EVAC_HOLD_TIME: 25, // seconds to survive evacuation lockdown
   MAX_FLARES_ACTIVE: 8
 };
 
+// Three richly-modeled, distinct tactical weapons (keys 1 / 2 / 3 or Mouse Wheel)
+export const WEAPONS = {
+  rifle: {
+    id: 'rifle',
+    slot: 1,
+    name: 'M4-KR TAC',
+    caliber: '5.56 NATO',
+    auto: true,
+    magSize: 30,
+    reserveMax: 180,
+    fireRate: 0.092,
+    reloadTime: 1.85,
+    damage: 34,
+    headshotMult: 2.15,
+    pellets: 1,
+    range: 90,
+    recoilPitch: 0.0155,
+    recoilYaw: 0.0068,
+    spreadBase: 0.007,
+    spreadMove: 0.02,
+    spreadAds: 0.0016,
+    adsFov: 52,
+    tracerColor: 0xffd178,
+    silenced: false,
+    soundType: 'rifle'
+  },
+  shotgun: {
+    id: 'shotgun',
+    slot: 2,
+    name: 'KR-870 BREACHER',
+    caliber: '12 GAUGE',
+    auto: false,
+    magSize: 8,
+    reserveMax: 48,
+    fireRate: 0.72,
+    reloadTime: 2.35,
+    damage: 22, // x 8 pellets = 176 close range devastation
+    headshotMult: 1.65,
+    pellets: 8,
+    range: 34,
+    recoilPitch: 0.052,
+    recoilYaw: 0.018,
+    spreadBase: 0.068,
+    spreadMove: 0.088,
+    spreadAds: 0.044,
+    adsFov: 62,
+    tracerColor: 0xffaa55,
+    silenced: false,
+    soundType: 'shotgun'
+  },
+  pistol: {
+    id: 'pistol',
+    slot: 3,
+    name: 'P9-S GİZLİ',
+    caliber: '9MM SUBSONİK',
+    auto: false,
+    magSize: 15,
+    reserveMax: 120,
+    fireRate: 0.16,
+    reloadTime: 1.35,
+    damage: 42,
+    headshotMult: 2.6,
+    pellets: 1,
+    range: 68,
+    recoilPitch: 0.012,
+    recoilYaw: 0.004,
+    spreadBase: 0.005,
+    spreadMove: 0.012,
+    spreadAds: 0.001,
+    adsFov: 60,
+    tracerColor: 0xffe8aa,
+    silenced: true,
+    soundType: 'pistol'
+  }
+};
+
+// Backwards-compatible default alias
 export const WEAPON_CONFIG = {
-  NAME: 'M4-KR TAC',
-  MAG_SIZE: 30,
-  RESERVE_MAX: 180,
-  FIRE_RATE: 0.092, // seconds between shots (~650 RPM)
-  RELOAD_TIME: 1.85,
-  DAMAGE: 34,
-  HEADSHOT_MULT: 2.1,
-  RANGE: 85,
-  RECOIL_PITCH: 0.017,
-  RECOIL_YAW: 0.008,
-  SPREAD_BASE: 0.008,
-  SPREAD_MOVE: 0.022,
-  SPREAD_ADS: 0.0025
+  NAME: WEAPONS.rifle.name,
+  MAG_SIZE: WEAPONS.rifle.magSize,
+  RESERVE_MAX: WEAPONS.rifle.reserveMax,
+  FIRE_RATE: WEAPONS.rifle.fireRate,
+  RELOAD_TIME: WEAPONS.rifle.reloadTime,
+  DAMAGE: WEAPONS.rifle.damage,
+  HEADSHOT_MULT: WEAPONS.rifle.headshotMult,
+  RANGE: WEAPONS.rifle.range,
+  RECOIL_PITCH: WEAPONS.rifle.recoilPitch,
+  RECOIL_YAW: WEAPONS.rifle.recoilYaw,
+  SPREAD_BASE: WEAPONS.rifle.spreadBase,
+  SPREAD_MOVE: WEAPONS.rifle.spreadMove,
+  SPREAD_ADS: WEAPONS.rifle.spreadAds
 };
 
 export const ENEMY_TYPES = {
   runner: {
     id: 'runner',
     label: 'KOŞUCU',
-    hp: 75,
-    speed: 4.8,
-    damage: 14,
+    hp: 82,
+    speed: 4.9,
+    damage: 13,
     attackRange: 1.55,
     attackCooldown: 0.9,
     radius: 0.44,
     height: 1.8,
     score: 100,
     color: 0x5c3e36,
-    eyeColor: 0xff1e1e
+    eyeColor: 0xff2218
   },
   stalker: {
     id: 'stalker',
     label: 'GÖLGE',
-    hp: 110,
-    speed: 5.9,
-    damage: 19,
+    hp: 120,
+    speed: 5.95,
+    damage: 18,
     attackRange: 1.65,
     attackCooldown: 0.85,
     radius: 0.42,
     height: 1.62,
     score: 150,
-    color: 0x2f3538,
-    eyeColor: 0xff5a1f
+    color: 0x2f373b,
+    eyeColor: 0xff7018
   },
   brute: {
     id: 'brute',
     label: 'İNFAZCI',
-    hp: 340,
-    speed: 3.1,
-    damage: 32,
+    hp: 380,
+    speed: 3.15,
+    damage: 30,
     attackRange: 2.05,
     attackCooldown: 1.35,
     radius: 0.72,
     height: 2.35,
     score: 300,
-    color: 0x3b2323,
+    color: 0x3f2222,
     eyeColor: 0xff0000
   }
 };
 
 export const PLAYER_COLORS = [
-  '#e04030', // Kırmızı Operatör
-  '#3fa9f5', // Mavi Taktik
+  '#e04030', // Kırmızı Lider
+  '#38a8f5', // Mavi Taktik
   '#f0b429', // Kehribar Gözcü
-  '#4ade80'  // Yeşil Sıhhiye
+  '#42e695'  // Yeşil Sıhhiye
+];
+
+export const PICKUP_TYPES = {
+  ammo: { id: 'ammo', label: 'MÜHİMMAT KUTUSU', color: 0xf0b429 },
+  bandage: { id: 'bandage', label: 'SARGI BEZİ', color: 0x42e695 },
+  alcohol: { id: 'alcohol', label: 'ALKOL (ÜRETİM)', color: 0x38c9f5 },
+  rag: { id: 'rag', label: 'TEMİZ BEZ (ÜRETİM)', color: 0xe2e8f0 },
+  flare: { id: 'flare', label: 'İŞARET FİŞEĞİ', color: 0xff3b2a }
+};
+
+export const STORY_STAGES = [
+  {
+    id: 0,
+    code: 'BÖLÜM 01',
+    title: 'UYANMA VE GÜÇ',
+    objective: 'Jeneratör Odasındaki (BATI) ana şalteri devreye al [E].',
+    radioSpeaker: 'KOMUTA // ALFA',
+    radioText: 'Sektör-04 ile temas kesildi. Acil aydınlatma çöküyor. Batıdaki Jeneratör Odasına ilerleyip ana şalteri açın — dikkatli olun, içeride yalnız değilsiniz.'
+  },
+  {
+    id: 1,
+    code: 'BÖLÜM 02',
+    title: 'VERİ KURTARMA',
+    objective: 'LAB-A (DOĞU) terminalinden Dr. Yılmaz\'ın karantina verilerini indir [E].',
+    radioSpeaker: 'DR. YILMAZ // KAYIT',
+    radioText: 'Güç geri geldi! Eğer bunu duyuyorsanız, doğu kanadındaki LAB-A terminaline gidin. Kırmızı Spor salgınının genetik şifresi hâlâ orada.'
+  },
+  {
+    id: 2,
+    code: 'BÖLÜM 03',
+    title: 'BİYOLOJİK ÖRNEK',
+    objective: 'LAB-A kapsülündeki Kırmızı Serumu al ve Merkez Platforma getir [E].',
+    radioSpeaker: 'DR. YILMAZ // KAYIT',
+    radioText: 'Veriler alındı. Şimdi kapsüldeki aktif serum örneğini Merkez Dezenfeksiyon Konsoluna kilitleyin. Tahliye asansörünü manuel açacağız.'
+  },
+  {
+    id: 3,
+    code: 'BÖLÜM 04',
+    title: 'TAHLİYE PROTOKOLÜ',
+    objective: 'Siren aktif! Kuzeydeki Tahliye Asansörü açılana kadar hayatta kal.',
+    radioSpeaker: 'SİSTEM // UYARI',
+    radioText: 'DİKKAT: Tahliye asansörü yüzeye indiriliyor. Bütün karantina kapıları açıldı — tüm birimler savunma düzenine geçsin!'
+  },
+  {
+    id: 4,
+    code: 'GÖREV TAMAMLANDI',
+    title: 'TAHLİYE HAZIR',
+    objective: 'Kuzeydeki Tahliye Asansörüne gir [E] — ya da sonsuz direnişe devam et.',
+    radioSpeaker: 'KOMUTA // ALFA',
+    radioText: 'Helikopter yüzeyde bekliyor! Kuzeydeki yeşil ışıklı tahliye asansörüne ulaşın ve Sektör-04\'ten çıkın!'
+  }
 ];

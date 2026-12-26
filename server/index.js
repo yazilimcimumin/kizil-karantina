@@ -43,7 +43,8 @@ app.get('/api/info', (req, res) => {
     lanIps: getLanAddresses(),
     players: game.players.size,
     maxPlayers: GAME_CONFIG.MAX_PLAYERS,
-    wave: game.wave
+    wave: game.wave,
+    storyStage: game.storyStage
   });
 });
 
@@ -59,8 +60,6 @@ if (existsSync(distDir)) {
 }
 
 io.on('connection', (socket) => {
-  console.log(`[LAN] Bağlantı: ${socket.id}`);
-
   socket.on('join', (payload = {}) => {
     if (game.players.size >= GAME_CONFIG.MAX_PLAYERS) {
       socket.emit('roomFull', { max: GAME_CONFIG.MAX_PLAYERS });
@@ -71,6 +70,9 @@ io.on('connection', (socket) => {
       id: socket.id,
       player,
       wave: game.wave,
+      storyStage: game.storyStage,
+      hasSerum: game.hasSerum,
+      activeNodeId: game.getActiveStoryNodeId(),
       lanIps: getLanAddresses(),
       port: PORT
     });
@@ -93,15 +95,45 @@ io.on('connection', (socket) => {
     if (data) game.handleFlareThrow(socket.id, data);
   });
 
+  socket.on('storyInteract', (data) => {
+    if (data?.nodeId) game.handleStoryInteract(socket.id, data.nodeId);
+  });
+
+  socket.on('pickupCollect', (data) => {
+    if (data?.pickupId) game.handlePickupCollect(socket.id, data.pickupId);
+  });
+
+  socket.on('playerHeal', (data) => {
+    if (data) game.handlePlayerHeal(socket.id, data.amount);
+  });
+
+  socket.on('reviveTeammate', (data) => {
+    if (data?.targetId) game.handleReviveTeammate(socket.id, data.targetId);
+  });
+
   socket.on('restartMatch', () => {
     game.handlePlayerRespawnRequest(socket.id);
   });
 
+  // WebRTC Peer-to-Peer Voice Chat signaling
+  socket.on('voiceOffer', ({ to, offer }) => {
+    if (to && offer) io.to(to).emit('voiceOffer', { from: socket.id, offer });
+  });
+  socket.on('voiceAnswer', ({ to, answer }) => {
+    if (to && answer) io.to(to).emit('voiceAnswer', { from: socket.id, answer });
+  });
+  socket.on('voiceIce', ({ to, candidate }) => {
+    if (to && candidate) io.to(to).emit('voiceIce', { from: socket.id, candidate });
+  });
+  socket.on('voiceSpeaking', ({ speaking }) => {
+    const p = game.players.get(socket.id);
+    if (p) p.speaking = !!speaking;
+    socket.broadcast.emit('voiceSpeaking', { id: socket.id, speaking: !!speaking });
+  });
+
   socket.on('disconnect', () => {
     const p = game.players.get(socket.id);
-    if (p) {
-      console.log(`[LAN] Ayrıldı: ${p.name}`);
-    }
+    if (p) console.log(`[LAN] Ayrıldı: ${p.name}`);
     game.removePlayer(socket.id);
   });
 });
@@ -110,12 +142,12 @@ const PORT = Number(process.env.PORT) || GAME_CONFIG.PORT;
 server.listen(PORT, GAME_CONFIG.HOST, () => {
   const ips = getLanAddresses();
   console.log('\n=================================================');
-  console.log('   KIZIL KARANTİNA — LAN Taktiksel FPS Sunucusu');
+  console.log('   KIZIL KARANTİNA v2.0 — LAN Taktiksel FPS');
   console.log('=================================================');
   console.log(`  Yerel (Bu PC):    http://localhost:${PORT}`);
   ips.forEach((ip) => {
     console.log(`  LAN (Arkadaşlar): http://${ip}:${PORT}`);
   });
-  console.log(`  Kapasite:         ${GAME_CONFIG.MAX_PLAYERS} Oyuncu`);
+  console.log(`  Kapasite:         ${GAME_CONFIG.MAX_PLAYERS} Oyuncu + Sesli Sohbet`);
   console.log('=================================================\n');
 });

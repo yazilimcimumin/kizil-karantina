@@ -48,6 +48,17 @@ export class NetworkClient {
     this.socket.on('playerRespawned', (data) => this.handlers.onPlayerRespawned?.(data));
     this.socket.on('gameOver', (data) => this.handlers.onGameOver?.(data));
     this.socket.on('matchReset', (data) => this.handlers.onMatchReset?.(data));
+
+    // Story, Pickup & Victory events
+    this.socket.on('storyUpdate', (data) => this.handlers.onStoryUpdate?.(data));
+    this.socket.on('pickupTaken', (data) => this.handlers.onPickupTaken?.(data));
+    this.socket.on('victory', (data) => this.handlers.onVictory?.(data));
+
+    // Voice signaling
+    this.socket.on('voiceOffer', (data) => this.handlers.onVoiceOffer?.(data));
+    this.socket.on('voiceAnswer', (data) => this.handlers.onVoiceAnswer?.(data));
+    this.socket.on('voiceIce', (data) => this.handlers.onVoiceIce?.(data));
+    this.socket.on('voiceSpeaking', (data) => this.handlers.onVoiceSpeaking?.(data));
   }
 
   sendState(state) {
@@ -64,6 +75,22 @@ export class NetworkClient {
 
   sendThrowFlare(data) {
     if (this.connected) this.socket.emit('throwFlare', data);
+  }
+
+  sendStoryInteract(nodeId) {
+    if (this.connected) this.socket.emit('storyInteract', { nodeId });
+  }
+
+  sendPickupCollect(pickupId) {
+    if (this.connected) this.socket.emit('pickupCollect', { pickupId });
+  }
+
+  sendHeal(amount) {
+    if (this.connected) this.socket.emit('playerHeal', { amount });
+  }
+
+  sendReviveTeammate(targetId) {
+    if (this.connected) this.socket.emit('reviveTeammate', { targetId });
   }
 
   sendRestart() {

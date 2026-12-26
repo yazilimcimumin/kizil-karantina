@@ -1,35 +1,43 @@
 import { GAME_CONFIG, ENEMY_TYPES, PLAYER_COLORS } from '../shared/constants.js';
-import { ENEMY_SPAWNS, PLAYER_SPAWNS, resolveCircleCollisions } from './mapData.js';
+import { ENEMY_SPAWNS, PLAYER_SPAWNS, PICKUP_SPAWNS, resolveCircleCollisions } from './mapData.js';
 
 export class GameLoop {
   constructor(io) {
     this.io = io;
     this.players = new Map();
     this.enemies = new Map();
+    this.activePickups = new Set(PICKUP_SPAWNS.map((p) => p.id));
     this.nextEnemyId = 1;
     this.nextFlareId = 1;
 
     this.wave = 1;
-    this.waveState = 'waiting'; // waiting | active | break | gameover
+    this.waveState = 'waiting'; // waiting | active | break | gameover | victory
     this.enemiesToSpawn = 0;
     this.spawnTimer = 0;
     this.breakTimer = 0;
     this.gameOverTimer = 0;
+
+    // Co-op Story Progression
+    this.storyStage = 0; // 0..4
+    this.hasSerum = false;
+    this.evacTimer = 0;
+
     this.lastTick = Date.now();
     this.interval = null;
+  }
+
+  getActiveStoryNodeId() {
+    if (this.storyStage === 0) return 'gen_switch';
+    if (this.storyStage === 1) return 'lab_terminal';
+    if (this.storyStage === 2) return this.hasSerum ? 'center_console' : 'serum_capsule';
+    if (this.storyStage === 4) return 'evac_elevator';
+    return null;
   }
 
   start() {
     if (this.interval) return;
     this.lastTick = Date.now();
     this.interval = setInterval(() => this.tick(), 1000 / GAME_CONFIG.TICK_RATE);
-  }
-
-  stop() {
-    if (this.interval) {
-      clearInterval(this.interval);
-      this.interval = null;
-    }
   }
 
   addPlayer(socket, name) {
@@ -51,7 +59,7 @@ export class GameLoop {
       kills: 0,
       score: 0,
       flashlight: true,
-      ready: true
+      speaking: false
     };
     this.players.set(socket.id, player);
 
@@ -71,7 +79,11 @@ export class GameLoop {
 
   resetMatch(toWaiting = false) {
     this.enemies.clear();
+    this.activePickups = new Set(PICKUP_SPAWNS.map((p) => p.id));
     this.wave = 1;
+    this.storyStage = 0;
+    this.hasSerum = false;
+    this.evacTimer = 0;
     this.enemiesToSpawn = 0;
     this.spawnTimer = 0;
     this.breakTimer = 0;
@@ -95,7 +107,72 @@ export class GameLoop {
 
     if (!toWaiting) {
       this.beginWave(1);
+      this.emitStoryUpdate();
     }
+  }
+
+  emitStoryUpdate() {
+    this.io.emit('storyUpdate', {
+      stage: this.storyStage,
+      hasSerum: this.hasSerum,
+      activeNodeId: this.getActiveStoryNodeId(),
+      evacTimer: Math.ceil(this.evacTimer)
+    });
+  }
+
+  handleStoryInteract(playerId, nodeId) {
+    const p = this.players.get(playerId);
+    if (!p || !p.alive) return;
+
+    if (this.storyStage === 0 && nodeId === 'gen_switch') {
+      this.storyStage = 1;
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 1 && nodeId === 'lab_terminal') {
+      this.storyStage = 2;
+      this.hasSerum = false;
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 2 && nodeId === 'serum_capsule' && !this.hasSerum) {
+      this.hasSerum = true;
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 2 && nodeId === 'center_console' && this.hasSerum) {
+      this.storyStage = 3;
+      this.evacTimer = GAME_CONFIG.EVAC_HOLD_TIME;
+      this.enemiesToSpawn += 10; // Intense evacuation swarm!
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 4 && nodeId === 'evac_elevator') {
+      this.waveState = 'victory';
+      this.io.emit('victory', {
+        wave: this.wave,
+        players: Array.from(this.players.values()).map((pl) => ({
+          name: pl.name,
+          kills: pl.kills,
+          score: pl.score,
+          color: pl.color
+        }))
+      });
+    }
+  }
+
+  handlePickupCollect(playerId, pickupId) {
+    if (!this.activePickups.has(pickupId)) return;
+    this.activePickups.delete(pickupId);
+    this.io.emit('pickupTaken', { pickupId, by: playerId });
+  }
+
+  handlePlayerHeal(playerId, amount) {
+    const p = this.players.get(playerId);
+    if (!p || !p.alive) return;
+    p.hp = Math.min(GAME_CONFIG.PLAYER_MAX_HP, p.hp + Math.max(0, Math.min(80, Number(amount) || 50)));
+  }
+
+  handleReviveTeammate(reviverId, targetId) {
+    const target = this.players.get(targetId);
+    const reviver = this.players.get(reviverId);
+    if (!target || !reviver || !reviver.alive || target.alive) return;
+    target.alive = true;
+    target.hp = 60;
+    target.respawnTimer = 0;
+    this.io.to(target.id).emit('playerRespawned', { x: target.x, z: target.z, hp: target.hp });
   }
 
   beginWave(waveNum) {
@@ -104,28 +181,29 @@ export class GameLoop {
     this.enemiesToSpawn = 5 + waveNum * 3;
     this.spawnTimer = 1.0;
 
-    // Heal surviving players slightly on new wave
+    // Refill some pickups every new wave
+    if (waveNum >= 2) {
+      PICKUP_SPAWNS.slice(0, 6).forEach((pk) => this.activePickups.add(pk.id));
+    }
+
     for (const p of this.players.values()) {
       if (p.alive) {
-        p.hp = Math.min(GAME_CONFIG.PLAYER_MAX_HP, p.hp + 25);
+        p.hp = Math.min(GAME_CONFIG.PLAYER_MAX_HP, p.hp + 20);
       } else {
         const sp = PLAYER_SPAWNS[0];
         p.x = sp.x;
         p.z = sp.z;
-        p.hp = Math.round(GAME_CONFIG.PLAYER_MAX_HP * 0.7);
+        p.hp = 70;
         p.alive = true;
         p.respawnTimer = 0;
+        this.io.to(p.id).emit('playerRespawned', { x: p.x, z: p.z, hp: p.hp });
       }
     }
 
-    this.io.emit('waveStart', {
-      wave: this.wave,
-      total: this.enemiesToSpawn
-    });
+    this.io.emit('waveStart', { wave: this.wave, total: this.enemiesToSpawn });
   }
 
   spawnEnemy() {
-    // Pick a dark corridor spawn point reasonably far from players
     let bestSpawn = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
     for (let tries = 0; tries < 5; tries++) {
       const cand = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
@@ -134,7 +212,7 @@ export class GameLoop {
         if (!p.alive) continue;
         minD = Math.min(minD, Math.hypot(cand.x - p.x, cand.z - p.z));
       }
-      if (minD > 11) {
+      if (minD > 12) {
         bestSpawn = cand;
         break;
       }
@@ -143,7 +221,7 @@ export class GameLoop {
     let type = 'runner';
     const r = Math.random();
     if (this.wave >= 3 && r > 0.82) type = 'brute';
-    else if (this.wave >= 2 && r > 0.56) type = 'stalker';
+    else if (this.wave >= 2 && r > 0.54) type = 'stalker';
 
     const cfg = ENEMY_TYPES[type];
     const hpScale = 1 + (this.wave - 1) * 0.14;
@@ -167,12 +245,7 @@ export class GameLoop {
     };
 
     this.enemies.set(enemy.id, enemy);
-    this.io.emit('enemySpawn', {
-      id: enemy.id,
-      type: enemy.type,
-      x: enemy.x,
-      z: enemy.z
-    });
+    this.io.emit('enemySpawn', { id: enemy.id, type: enemy.type, x: enemy.x, z: enemy.z });
   }
 
   handlePlayerState(id, data) {
@@ -190,6 +263,7 @@ export class GameLoop {
     if (!p || !p.alive) return;
     this.io.emit('playerFired', {
       id,
+      weapon: data.weapon || 'rifle',
       ox: data.ox,
       oy: data.oy,
       oz: data.oz,
@@ -204,13 +278,12 @@ export class GameLoop {
     const attacker = this.players.get(attackerId);
     if (!enemy || !attacker) return;
 
-    const dmg = Math.max(1, Math.min(200, Number(data.damage) || 30));
+    const dmg = Math.max(1, Math.min(240, Number(data.damage) || 30));
     enemy.hp -= dmg;
 
-    // Apply physical knockback impulse away from bullet direction
     const dx = Number(data.dirX) || 0;
     const dz = Number(data.dirZ) || 0;
-    const knockPower = enemy.type === 'brute' ? 1.8 : 4.2;
+    const knockPower = enemy.type === 'brute' ? 1.8 : 4.5;
     enemy.knockX += dx * knockPower;
     enemy.knockZ += dz * knockPower;
 
@@ -235,18 +308,17 @@ export class GameLoop {
   handleFlareThrow(id, data) {
     const p = this.players.get(id);
     if (!p || !p.alive) return;
-    const flare = {
+    this.io.emit('flareSpawned', {
       id: `f_${this.nextFlareId++}`,
       ownerId: id,
       pos: { x: data.x, y: data.y, z: data.z },
       vel: { x: data.vx, y: data.vy, z: data.vz },
       life: GAME_CONFIG.FLARE_DURATION
-    };
-    this.io.emit('flareSpawned', flare);
+    });
   }
 
-  handlePlayerRespawnRequest(id) {
-    if (this.waveState === 'gameover') {
+  handlePlayerRespawnRequest() {
+    if (this.waveState === 'gameover' || this.waveState === 'victory') {
       this.resetMatch(false);
       this.io.emit('matchReset', { wave: this.wave });
     }
@@ -259,12 +331,11 @@ export class GameLoop {
 
     if (this.players.size === 0) return;
 
-    // Check alive players
     const alivePlayers = [];
     for (const p of this.players.values()) {
       if (p.alive) {
         alivePlayers.push(p);
-      } else if (this.waveState !== 'gameover') {
+      } else if (this.waveState !== 'gameover' && this.waveState !== 'victory') {
         p.respawnTimer -= dt;
         if (p.respawnTimer <= 0 && alivePlayers.length > 0) {
           const sp = PLAYER_SPAWNS[Math.floor(Math.random() * PLAYER_SPAWNS.length)];
@@ -277,31 +348,35 @@ export class GameLoop {
       }
     }
 
-    // Check squad wipe
-    if (alivePlayers.length === 0 && this.waveState !== 'gameover' && this.waveState !== 'waiting') {
+    if (alivePlayers.length === 0 && this.waveState !== 'gameover' && this.waveState !== 'waiting' && this.waveState !== 'victory') {
       this.waveState = 'gameover';
-      this.gameOverTimer = 6;
+      this.gameOverTimer = 10;
       this.io.emit('gameOver', { wave: this.wave });
     }
 
-    if (this.waveState === 'gameover') {
-      this.gameOverTimer -= dt;
-      if (this.gameOverTimer <= 0) {
-        this.resetMatch(false);
-        this.io.emit('matchReset', { wave: this.wave });
-      }
+    if (this.waveState === 'gameover' || this.waveState === 'victory') {
       this.broadcastSnapshot();
       return;
     }
 
-    // Wave spawning logic
+    // Evacuation countdown during Stage 3
+    if (this.storyStage === 3) {
+      this.evacTimer -= dt;
+      if (this.evacTimer <= 0) {
+        this.evacTimer = 0;
+        this.storyStage = 4;
+        this.emitStoryUpdate();
+      }
+    }
+
+    // Wave spawning
     if (this.waveState === 'active') {
       if (this.enemiesToSpawn > 0) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0 && this.enemies.size < 18) {
           this.spawnEnemy();
           this.enemiesToSpawn--;
-          this.spawnTimer = Math.max(0.55, 1.85 - this.wave * 0.14);
+          this.spawnTimer = this.storyStage === 3 ? 0.65 : Math.max(0.55, 1.85 - this.wave * 0.14);
         }
       } else if (this.enemies.size === 0) {
         this.waveState = 'break';
@@ -315,13 +390,12 @@ export class GameLoop {
       }
     }
 
-    // Update enemy AI
+    // Enemy AI
     const enemyArr = Array.from(this.enemies.values());
     for (let i = 0; i < enemyArr.length; i++) {
       const e = enemyArr[i];
       if (alivePlayers.length === 0) continue;
 
-      // Nearest living player
       let target = alivePlayers[0];
       let bestDist = Infinity;
       for (const p of alivePlayers) {
@@ -337,13 +411,11 @@ export class GameLoop {
       const dist = Math.max(0.001, Math.hypot(dx, dz));
       e.yaw = Math.atan2(dx, dz);
 
-      // Chase movement
       if (dist > e.attackRange * 0.72) {
         e.x += (dx / dist) * e.speed * dt;
         e.z += (dz / dist) * e.speed * dt;
       }
 
-      // Soft separation between enemies so horde looks natural
       for (let j = i + 1; j < enemyArr.length; j++) {
         const o = enemyArr[j];
         const sx = e.x - o.x;
@@ -352,16 +424,13 @@ export class GameLoop {
         const minSep = e.radius + o.radius + 0.1;
         if (sd > 0.001 && sd < minSep) {
           const push = (minSep - sd) * 0.5;
-          const nx = sx / sd;
-          const nz = sz / sd;
-          e.x += nx * push;
-          e.z += nz * push;
-          o.x -= nx * push;
-          o.z -= nz * push;
+          e.x += (sx / sd) * push;
+          e.z += (sz / sd) * push;
+          o.x -= (sx / sd) * push;
+          o.z -= (sz / sd) * push;
         }
       }
 
-      // Apply decaying knockback
       if (Math.abs(e.knockX) > 0.05 || Math.abs(e.knockZ) > 0.05) {
         e.x += e.knockX * dt;
         e.z += e.knockZ * dt;
@@ -369,12 +438,10 @@ export class GameLoop {
         e.knockZ *= Math.max(0, 1 - dt * 9);
       }
 
-      // Resolve bunker wall collisions
       const resolved = resolveCircleCollisions(e.x, e.z, e.radius);
       e.x = resolved.x;
       e.z = resolved.z;
 
-      // Melee attack
       e.attackCooldown = Math.max(0, e.attackCooldown - dt);
       if (dist <= e.attackRange && e.attackCooldown <= 0) {
         e.attackCooldown = ENEMY_TYPES[e.type]?.attackCooldown || 0.95;
@@ -411,7 +478,8 @@ export class GameLoop {
         alive: p.alive,
         kills: p.kills,
         score: p.score,
-        flashlight: p.flashlight
+        flashlight: p.flashlight,
+        speaking: p.speaking
       });
     }
 
@@ -431,6 +499,11 @@ export class GameLoop {
       wave: this.wave,
       waveState: this.waveState,
       remaining: this.enemiesToSpawn + this.enemies.size,
+      storyStage: this.storyStage,
+      hasSerum: this.hasSerum,
+      activeNodeId: this.getActiveStoryNodeId(),
+      evacTimer: Math.ceil(this.evacTimer),
+      pickups: Array.from(this.activePickups),
       players,
       enemies
     });
