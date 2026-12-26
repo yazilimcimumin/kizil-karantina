@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KIZIL KARANTİNA — Taktiksel LAN FPS</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0d10'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e03526' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e03526'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <!-- LOBİ / GİRİŞ EKRANI -->
+    <div id="lobby" class="overlay">
+      <div class="lobby-card">
+        <div class="eyebrow">SEKTÖR 04 // BİYOLOJİK KİLİTLEME</div>
+        <h1 class="title">KIZIL<br /><span>KARANTİNA</span></h1>
+        <p class="subtitle">Çok oyunculu (LAN) taktiksel aksiyon-korku FPS. Tamamen prosedürel PBR, geometri ve Web Audio ses motoru.</p>
+
+        <div class="input-row">
+          <label for="player-name">OPERATÖR KODU</label>
+          <input id="player-name" type="text" maxlength="14" placeholder="GÖLGE-01" value="GÖLGE-01" />
+        </div>
+
+        <button id="btn-play" class="btn-primary">GÖREVE BAŞLA</button>
+
+        <div id="lan-info" class="lan-pill">LAN: Yükleniyor...</div>
+
+        <div class="controls-grid">
+          <div><kbd>WASD</kbd> Hareket</div>
+          <div><kbd>SHIFT</kbd> Koşma</div>
+          <div><kbd>SOL TIK</kbd> Ateş</div>
+          <div><kbd>SAĞ TIK</kbd> Nişan</div>
+          <div><kbd>R</kbd> Şarjör</div>
+          <div><kbd>F</kbd> Fener</div>
+          <div><kbd>G</kbd> İşaret Fişeği</div>
+          <div><kbd>SPACE</kbd> Zıplama</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OYUN İÇİ MİNİMAL TAKTİKSEL HUD -->
+    <div id="hud" class="hidden">
+      <!-- Üst Orta: Dalga Bilgisi -->
+      <div class="hud-top-center">
+        <div class="wave-chip">
+          <span class="lbl">DALGA</span>
+          <span id="wave-num" class="val">01</span>
+          <span class="sep">|</span>
+          <span class="lbl">TEHDİT</span>
+          <span id="enemies-left" class="val danger">08</span>
+        </div>
+      </div>
+
+      <!-- Üst Sol: Takım / LAN Oyuncu Durumu -->
+      <div id="squad-list" class="hud-squad"></div>
+
+      <!-- Üst Sağ: Kill Feed -->
+      <div id="kill-feed" class="hud-killfeed"></div>
+
+      <!-- Orta: Dinamik Crosshair & Hit Marker -->
+      <div id="crosshair" class="crosshair">
+        <span class="ch top"></span>
+        <span class="ch bottom"></span>
+        <span class="ch left"></span>
+        <span class="ch right"></span>
+        <span class="ch dot"></span>
+      </div>
+      <div id="hit-marker" class="hit-marker hidden">
+        <span class="hm a"></span>
+        <span class="hm b"></span>
+        <span class="hm c"></span>
+        <span class="hm d"></span>
+      </div>
+
+      <!-- Dalga Bildirim Bandı -->
+      <div id="wave-banner" class="wave-banner hidden">
+        <div id="wave-banner-title" class="wb-title">DALGA 01</div>
+        <div id="wave-banner-sub" class="wb-sub">KARANTİNA İHLALİ TESPİT EDİLDİ</div>
+      </div>
+
+      <!-- Düşme Bildirimi -->
+      <div id="downed-msg" class="downed-msg hidden">
+        DÜŞTÜN — TAKIM ARKADAŞLARI BEKLENİYOR
+      </div>
+
+      <!-- Alt Sol: Can & Kondisyon -->
+      <div class="hud-bottom-left">
+        <div class="vital-row">
+          <span class="vital-lbl">HP</span>
+          <span id="hp-val" class="vital-num">100</span>
+        </div>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
+        <div class="bar-track thin"><div id="stamina-fill" class="bar-fill stam"></div></div>
+        <div class="meta-row">
+          <span>FENER [F]: <strong id="flashlight-state">AÇIK</strong></span>
+          <span>FİŞEK [G]: <strong id="flare-count" class="red">3</strong></span>
+        </div>
+      </div>
+
+      <!-- Alt Sağ: Silah & Mermi -->
+      <div class="hud-bottom-right">
+        <div class="weapon-name">M4-KR TAC // 5.56</div>
+        <div class="ammo-row">
+          <span id="ammo-mag" class="ammo-mag">30</span>
+          <span class="ammo-slash">/</span>
+          <span id="ammo-reserve" class="ammo-reserve">180</span>
+        </div>
+        <div id="reload-bar" class="bar-track thin hidden">
+          <div id="reload-fill" class="bar-fill reload"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DURAKLATMA EKRANI -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="pause-card">
+        <div class="eyebrow">DURAKLATILDI</div>
+        <h2>SAHA BEKLEMEDE</h2>
+        <div class="btn-group">
+          <button id="btn-resume" class="btn-primary">DEVAM ET</button>
+          <button id="btn-mute" class="btn-secondary">SES: AÇIK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OYUN SONU EKRANI -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="pause-card danger-card">
+        <div class="eyebrow">KARANTİNA KAYBEDİLDİ</div>
+        <h2>TAKIM DÜŞTÜ</h2>
+        <p id="gameover-wave" class="subtitle">DALGA 1</p>
+        <button id="btn-restart" class="btn-primary">YENİDEN BAŞLAT</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

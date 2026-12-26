@@ -1,0 +1,22 @@
+{
+  "name": "kizil-karantina",
+  "version": "1.0.0",
+  "description": "KIZIL KARANTİNA — Steam kalitesinde 3D çok oyunculu (LAN) taktiksel aksiyon-korku FPS oyunu",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "server": "node server/index.js",
+    "start": "node scripts/start.mjs",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.7"
+  }
+}
