@@ -124,45 +124,45 @@ export const WEAPON_CONFIG = {
 export const ENEMY_TYPES = {
   runner: {
     id: 'runner',
-    label: 'KOŞUCU',
-    hp: 82,
-    speed: 4.9,
-    damage: 13,
-    attackRange: 1.55,
-    attackCooldown: 0.9,
+    label: 'ENFEKTE',
+    hp: 85,
+    speed: 2.05,
+    damage: 8,
+    attackRange: 1.5,
+    attackCooldown: 1.55,
     radius: 0.44,
-    height: 1.8,
+    height: 1.82,
     score: 100,
-    color: 0x5c3e36,
-    eyeColor: 0xff2218
+    color: 0x5c685e,
+    eyeColor: 0xff281c
   },
   stalker: {
     id: 'stalker',
     label: 'GÖLGE',
-    hp: 120,
-    speed: 5.95,
-    damage: 18,
-    attackRange: 1.65,
-    attackCooldown: 0.85,
+    hp: 115,
+    speed: 2.55,
+    damage: 11,
+    attackRange: 1.58,
+    attackCooldown: 1.4,
     radius: 0.42,
-    height: 1.62,
+    height: 1.72,
     score: 150,
-    color: 0x2f373b,
-    eyeColor: 0xff7018
+    color: 0x3b4649,
+    eyeColor: 0xff8820
   },
   brute: {
     id: 'brute',
     label: 'İNFAZCI',
-    hp: 380,
-    speed: 3.15,
-    damage: 30,
-    attackRange: 2.05,
-    attackCooldown: 1.35,
-    radius: 0.72,
-    height: 2.35,
+    hp: 340,
+    speed: 1.55,
+    damage: 18,
+    attackRange: 1.95,
+    attackCooldown: 2.0,
+    radius: 0.68,
+    height: 2.28,
     score: 300,
-    color: 0x3f2222,
-    eyeColor: 0xff0000
+    color: 0x452b2a,
+    eyeColor: 0xff1111
   }
 };
 

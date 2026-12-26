@@ -88,9 +88,9 @@ export class PostFX {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(size.x, size.y),
-      0.34, // crisp selective bloom
-      0.42,
-      0.86
+      0.18, // subtle selective bloom without glare
+      0.34,
+      0.92
     );
     this.composer.addPass(this.bloomPass);
 

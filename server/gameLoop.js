@@ -12,6 +12,7 @@ export class GameLoop {
 
     this.wave = 1;
     this.waveState = 'waiting'; // waiting | active | break | gameover | victory
+    this.hostId = null;
     this.enemiesToSpawn = 0;
     this.spawnTimer = 0;
     this.breakTimer = 0;
@@ -63,18 +64,36 @@ export class GameLoop {
     };
     this.players.set(socket.id, player);
 
-    if (this.waveState === 'waiting' && this.players.size >= 1) {
-      this.beginWave(1);
+    if (!this.hostId || !this.players.has(this.hostId)) {
+      this.hostId = socket.id;
     }
 
+    // Do NOT auto-start Wave 1 — wait in lobby until host starts the operation!
+    this.broadcastSnapshot();
     return player;
   }
 
   removePlayer(id) {
     this.players.delete(id);
-    if (this.players.size === 0) {
-      this.resetMatch(true);
+    if (this.hostId === id) {
+      const next = this.players.keys().next();
+      this.hostId = next.done ? null : next.value;
     }
+    if (this.players.size === 0) {
+      this.hostId = null;
+      this.resetMatch(true);
+    } else {
+      this.broadcastSnapshot();
+    }
+  }
+
+  startMatch(requesterId) {
+    if (this.waveState !== 'waiting') return false;
+    if (this.hostId && requesterId !== this.hostId) return false;
+    this.resetMatch(false);
+    this.io.emit('matchStarted', { wave: this.wave, hostId: this.hostId });
+    this.broadcastSnapshot();
+    return true;
   }
 
   resetMatch(toWaiting = false) {
@@ -178,8 +197,8 @@ export class GameLoop {
   beginWave(waveNum) {
     this.wave = waveNum;
     this.waveState = 'active';
-    this.enemiesToSpawn = 5 + waveNum * 3;
-    this.spawnTimer = 1.0;
+    this.enemiesToSpawn = 4 + waveNum * 2;
+    this.spawnTimer = 2.6; // brief grace period so players don't get rushed immediately
 
     // Refill some pickups every new wave
     if (waveNum >= 2) {
@@ -224,8 +243,8 @@ export class GameLoop {
     else if (this.wave >= 2 && r > 0.54) type = 'stalker';
 
     const cfg = ENEMY_TYPES[type];
-    const hpScale = 1 + (this.wave - 1) * 0.14;
-    const speedScale = 1 + Math.min(0.45, (this.wave - 1) * 0.05);
+    const hpScale = 1 + (this.wave - 1) * 0.1;
+    const speedScale = 1 + Math.min(0.28, (this.wave - 1) * 0.035);
 
     const enemy = {
       id: `e_${this.nextEnemyId++}`,
@@ -355,6 +374,11 @@ export class GameLoop {
     }
 
     if (this.waveState === 'gameover' || this.waveState === 'victory') {
+      this.broadcastSnapshot();
+      return;
+    }
+
+    if (this.waveState === 'waiting') {
       this.broadcastSnapshot();
       return;
     }
@@ -498,6 +522,7 @@ export class GameLoop {
     this.io.emit('state', {
       wave: this.wave,
       waveState: this.waveState,
+      hostId: this.hostId,
       remaining: this.enemiesToSpawn + this.enemies.size,
       storyStage: this.storyStage,
       hasSerum: this.hasSerum,

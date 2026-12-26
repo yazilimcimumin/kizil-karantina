@@ -54,6 +54,7 @@ export class NetworkClient {
     this.socket.on('playerRespawned', (data) => this.handlers.onPlayerRespawned?.(data));
     this.socket.on('gameOver', (data) => this.handlers.onGameOver?.(data));
     this.socket.on('matchReset', (data) => this.handlers.onMatchReset?.(data));
+    this.socket.on('matchStarted', (data) => this.handlers.onMatchStarted?.(data));
 
     // Story, Pickup & Victory events
     this.socket.on('storyUpdate', (data) => this.handlers.onStoryUpdate?.(data));
@@ -101,5 +102,9 @@ export class NetworkClient {
 
   sendRestart() {
     if (this.connected) this.socket.emit('restartMatch');
+  }
+
+  sendStartMatch() {
+    if (this.connected) this.socket.emit('startMatch');
   }
 }

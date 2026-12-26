@@ -129,8 +129,15 @@
         </div>
       </div>
 
-      <!-- Üst Sağ: Mikrofon / Dinleme / Kill Feed -->
+      <!-- Üst Sağ: Taktiksel Minimap, Mikrofon / Dinleme / Kill Feed -->
       <div class="hud-top-right">
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="164" height="164"></canvas>
+          <div class="minimap-legend">
+            <span class="lg-obj">◆ GÖREV</span>
+            <span class="lg-en">● TEHDİT</span>
+          </div>
+        </div>
         <div id="mic-hud-badge" class="status-pill">MİK: KAPALI [V]</div>
         <div id="listen-badge" class="status-pill listen hidden">DİNLEME MODU</div>
         <div id="kill-feed" class="hud-killfeed"></div>
@@ -219,6 +226,44 @@
         </div>
         <div id="reload-bar" class="bar-track thin hidden">
           <div id="reload-fill" class="bar-fill accent"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBİ BEKLEME ODASI (LİDER BAŞLATANA KADAR BEKLER) -->
+    <div id="waiting-overlay" class="pause-screen hidden">
+      <div class="menu-backdrop-grad" aria-hidden="true"></div>
+      <div class="menu-stack waiting-stack">
+        <header class="menu-brand compact">
+          <div class="brand-sub">SEKTÖR-04 // TOPLANMA ALANI</div>
+          <h2 class="pause-title">LOBİ BEKLEME ODASI</h2>
+        </header>
+
+        <div class="waiting-lan-box">
+          <span id="waiting-lan-url" class="mono-dim">LAN: Hazırlanıyor...</span>
+          <button id="btn-waiting-copy" class="mini-btn ui-sfx">KOPYALA</button>
+        </div>
+
+        <div class="waiting-players-wrap">
+          <div class="field-label">BAĞLI OPERATÖRLER (<span id="waiting-count">1</span>/4)</div>
+          <div id="waiting-players" class="waiting-players"></div>
+        </div>
+
+        <div id="waiting-host-area" class="waiting-actions">
+          <button id="btn-start-match" class="tac-btn tac-btn-primary ui-sfx">
+            <span class="tac-label">OPERASYONU BAŞLAT</span>
+            <span class="tac-meta">LİDER</span>
+          </button>
+        </div>
+
+        <div id="waiting-guest-area" class="waiting-guest hidden">
+          <span class="pulse-dot amber"></span>
+          <span>LOBİ LİDERİNİN BAŞLATMASI BEKLENİYOR...</span>
+        </div>
+
+        <div class="settings-btn-row" style="max-width: 360px;">
+          <button id="btn-waiting-settings" class="mini-toggle ui-sfx">AYARLAR</button>
+          <button id="btn-waiting-mic" class="mini-toggle ui-sfx">MİKROFON: KAPALI</button>
         </div>
       </div>
     </div>

@@ -70,6 +70,8 @@ io.on('connection', (socket) => {
       id: socket.id,
       player,
       wave: game.wave,
+      waveState: game.waveState,
+      hostId: game.hostId,
       storyStage: game.storyStage,
       hasSerum: game.hasSerum,
       activeNodeId: game.getActiveStoryNodeId(),
@@ -113,6 +115,10 @@ io.on('connection', (socket) => {
 
   socket.on('restartMatch', () => {
     game.handlePlayerRespawnRequest(socket.id);
+  });
+
+  socket.on('startMatch', () => {
+    game.startMatch(socket.id);
   });
 
   // WebRTC Peer-to-Peer Voice Chat signaling

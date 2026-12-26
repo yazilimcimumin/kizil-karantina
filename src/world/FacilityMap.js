@@ -691,7 +691,7 @@ export class FacilityMap {
       const bulb = new THREE.Mesh(beaconGeo, bulbMat);
       group.add(bulb);
 
-      const redLight = new THREE.PointLight(0xff1e10, 36, 26, 1.4);
+      const redLight = new THREE.PointLight(0xff1e10, 14, 20, 1.5);
       redLight.position.y = -0.25;
       group.add(redLight);
 
@@ -793,8 +793,8 @@ export class FacilityMap {
     for (const s of this.sirens) {
       s.group.rotation.y = elapsed * s.speed + s.phase;
       const pulse = 0.52 + 0.48 * Math.sin(elapsed * 4.4 + s.phase);
-      s.redLight.intensity = 18 + pulse * 32;
-      s.bulbMat.color.setRGB(1.0, 0.08 + pulse * 0.08, 0.04);
+      s.redLight.intensity = 7 + pulse * 14;
+      s.bulbMat.color.setRGB(0.95, 0.06 + pulse * 0.07, 0.03);
     }
 
     for (const fl of this.flickerLights) {

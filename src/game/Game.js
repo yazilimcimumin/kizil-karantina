@@ -19,6 +19,7 @@ import { RemotePlayer } from '../world/RemotePlayer.js';
 import { NetworkClient } from './NetworkClient.js';
 import { VoiceChat } from './VoiceChat.js';
 import { HUD } from './HUD.js';
+import { Minimap } from './Minimap.js';
 
 export class Game {
   constructor() {
@@ -47,7 +48,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.24;
+    this.renderer.toneMappingExposure = 0.94;
     document.body.appendChild(this.renderer.domElement);
 
     // Apply procedural PMREM environment map for crisp water/metal/glass reflections!
@@ -56,6 +57,7 @@ export class Game {
     pmrem.dispose();
 
     this.postFX = new PostFX(this.renderer, this.scene, this.camera);
+    this.minimap = new Minimap(this.hud.el.minimapCanvas);
     this.particles = new ParticleSystem(this.scene, this.textures);
     this.map = new FacilityMap(this.scene, this.textures);
     this.weapon = new WeaponViewmodel(this.camera, this.textures);
@@ -69,6 +71,8 @@ export class Game {
 
     // Player state
     this.started = false;
+    this.inWaitingRoom = false;
+    this.hostId = null;
     this.locked = false;
     this.alive = true;
     this.hp = GAME_CONFIG.PLAYER_MAX_HP;
@@ -144,6 +148,7 @@ export class Game {
       onGameOver: (data) => this.onGameOver(data),
       onVictory: (data) => this.onVictory(data),
       onMatchReset: () => this.onMatchReset(),
+      onMatchStarted: () => this.onMatchStarted(),
       onVoiceOffer: (d) => this.voice.handleOffer(d.from, d.offer),
       onVoiceAnswer: (d) => this.voice.handleAnswer(d.from, d.answer),
       onVoiceIce: (d) => this.voice.handleIce(d.from, d.candidate),
@@ -202,12 +207,12 @@ export class Game {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       this.renderer.shadowMap.enabled = true;
       this.postFX.bloomPass.enabled = true;
-      this.postFX.bloomPass.strength = 0.4;
+      this.postFX.bloomPass.strength = 0.24;
     } else {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       this.renderer.shadowMap.enabled = true;
       this.postFX.bloomPass.enabled = true;
-      this.postFX.bloomPass.strength = 0.32;
+      this.postFX.bloomPass.strength = 0.18;
     }
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.postFX.resize(window.innerWidth, window.innerHeight);
@@ -244,10 +249,18 @@ export class Game {
     this.audio.setMusicVolume(this.settings.music / 100);
     this.audio.setSfxVolume(this.settings.sfx / 100);
     this.network.connect(name, serverUrl);
+    // Enter waiting room; host clicks "OPERASYONU BAŞLAT" to begin!
+    this.inWaitingRoom = true;
+    this.hud.showWaitingRoom();
+  }
+
+  onMatchStarted() {
+    this.inWaitingRoom = false;
     this.started = true;
     this.hud.showGame();
     this.requestLock();
     this.triggerRadioForStage(0);
+    this.hud.showBanner('DALGA 01', 'SEKTÖR-04 // OPERASYON BAŞLADI', 2800);
   }
 
   get currentWeapon() {
@@ -331,8 +344,22 @@ export class Game {
     };
     this.hud.el.btnSettingsOpen?.addEventListener('click', openSettings);
     this.hud.el.btnPauseSettings?.addEventListener('click', openSettings);
+    this.hud.el.btnWaitingSettings?.addEventListener('click', openSettings);
     this.hud.el.btnSettingsClose?.addEventListener('click', closeSettings);
     this.hud.el.btnSettingsDone?.addEventListener('click', closeSettings);
+
+    this.hud.el.btnStartMatch?.addEventListener('click', () => {
+      this.audio.playUiClick();
+      this.network.sendStartMatch();
+    });
+    this.hud.el.btnWaitingCopy?.addEventListener('click', () => {
+      const target = this.hud.detectedLanUrl || window.location.origin;
+      navigator.clipboard?.writeText(target).catch(() => {});
+      this.hud.el.btnWaitingCopy.textContent = 'KOPYALANDI';
+      setTimeout(() => {
+        if (this.hud.el.btnWaitingCopy) this.hud.el.btnWaitingCopy.textContent = 'KOPYALA';
+      }, 1500);
+    });
 
     this.hud.el.btnSettingsReset?.addEventListener('click', () => {
       this.settings = { sens: 1.0, master: 75, music: 42, sfx: 90, voice: 100, quality: 'medium' };
@@ -433,6 +460,7 @@ export class Game {
 
     this.hud.el.btnMic.addEventListener('click', toggleMic);
     this.hud.el.btnSetMicToggle?.addEventListener('click', toggleMic);
+    this.hud.el.btnWaitingMic?.addEventListener('click', toggleMic);
     this.hud.el.btnOpenMic.addEventListener('click', toggleMicMode);
     this.hud.el.btnSetMicMode?.addEventListener('click', toggleMicMode);
 
@@ -637,12 +665,25 @@ export class Game {
     this.yaw = data.player.yaw;
     this.hp = data.player.hp;
     this.alive = true;
+    this.hostId = data.hostId || data.id;
     this.storyStage = data.storyStage ?? 0;
     this.hasSerum = !!data.hasSerum;
     this.activeNodeId = data.activeNodeId || 'gen_switch';
     this.updateStoryUI();
     this.hud.setLanInfo(data.lanIps, data.port);
-    this.hud.showBanner(`DALGA ${data.wave}`, 'SEKTÖR-04 // KARANTİNA İHLALİ', 2600);
+
+    if (data.waveState === 'waiting') {
+      this.inWaitingRoom = true;
+      this.started = false;
+      this.hud.showWaitingRoom();
+    } else {
+      // Joining an already-active match enters immediately
+      this.inWaitingRoom = false;
+      this.started = true;
+      this.hud.showGame();
+      this.requestLock();
+      this.hud.showBanner(`DALGA ${data.wave}`, 'SEKTÖR-04 // OPERASYONA KATILDIN', 2600);
+    }
   }
 
   onStoryUpdate(data) {
@@ -777,8 +818,15 @@ export class Game {
 
   onServerState(state) {
     this.evacTimer = state.evacTimer || 0;
+    if (state.hostId) this.hostId = state.hostId;
     this.hud.updateWave(state.wave, state.remaining, this.evacTimer);
     this.hud.updateSquad(state.players, this.network.id);
+
+    if (state.waveState === 'waiting' && this.inWaitingRoom) {
+      this.hud.updateWaitingRoom(state.players, this.hostId, this.network.id);
+    } else if (state.waveState !== 'waiting' && this.inWaitingRoom) {
+      this.onMatchStarted();
+    }
 
     if (Array.isArray(state.pickups)) {
       this.pickups.syncActive(state.pickups);
@@ -1219,6 +1267,19 @@ export class Game {
     this.flares.update(dt, this.elapsed);
     this.pickups.update(this.elapsed);
     this.particles.update(dt);
+
+    if (this.started) {
+      this.minimap?.render({
+        playerPos: this.pos,
+        playerYaw: this.yaw,
+        remotePlayers: this.remotePlayers,
+        enemies: this.enemies,
+        activeNodeId: this.activeNodeId,
+        pickups: this.pickups,
+        listenMode: this.listenMode,
+        elapsed: this.elapsed
+      });
+    }
 
     const hpRatio = this.alive ? this.hp / GAME_CONFIG.PLAYER_MAX_HP : 0;
     this.postFX.render(this.elapsed, dt, hpRatio, this.listenMode);

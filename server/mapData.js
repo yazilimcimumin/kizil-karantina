@@ -122,23 +122,23 @@ export const SIREN_POSITIONS = [
   { x: 19, y: 5.0, z: 0 }
 ];
 
-// Overhead cold/warm industrial fluorescent lights
+// Overhead cold/warm industrial fluorescent lights (balanced for atmospheric horror)
 export const CEILING_LIGHTS = [
-  { x: 0, z: 0, intensity: 46, color: 0xdff0ff, flicker: false, dist: 30 },
-  { x: -8, z: 0, intensity: 22, color: 0xc2d8e8, flicker: true, dist: 24 },
-  { x: 8, z: 0, intensity: 22, color: 0xc2d8e8, flicker: true, dist: 24 },
-  { x: 0, z: -11, intensity: 28, color: 0xd0e4f5, flicker: false, dist: 26 },
-  { x: 0, z: 11, intensity: 26, color: 0xd0e4f5, flicker: true, dist: 26 },
+  { x: 0, z: 0, intensity: 22, color: 0xcfe4f5, flicker: false, dist: 24 },
+  { x: -8, z: 0, intensity: 10, color: 0xadc6d8, flicker: true, dist: 20 },
+  { x: 8, z: 0, intensity: 10, color: 0xadc6d8, flicker: true, dist: 20 },
+  { x: 0, z: -11, intensity: 13, color: 0xbfd6e8, flicker: false, dist: 22 },
+  { x: 0, z: 11, intensity: 12, color: 0xbfd6e8, flicker: true, dist: 22 },
   // West Generator Room: warm amber industrial lamps
-  { x: -24, z: 0, intensity: 36, color: 0xffc278, flicker: true, dist: 26 },
-  { x: -28, z: -10, intensity: 20, color: 0xff8c42, flicker: false, dist: 22 },
+  { x: -24, z: 0, intensity: 18, color: 0xffb866, flicker: true, dist: 22 },
+  { x: -28, z: -10, intensity: 10, color: 0xff7f36, flicker: false, dist: 18 },
   // East LAB-A: sterile teal/cold surgical glow
-  { x: 24, z: 0, intensity: 40, color: 0xa2f5dc, flicker: false, dist: 28 },
-  { x: 26, z: 10, intensity: 20, color: 0x72e6c8, flicker: true, dist: 22 },
+  { x: 24, z: 0, intensity: 19, color: 0x8be8cb, flicker: false, dist: 24 },
+  { x: 26, z: 10, intensity: 10, color: 0x5fd6b5, flicker: true, dist: 18 },
   // South Armory: dim amber work lights
-  { x: 0, z: 24, intensity: 34, color: 0xffcf88, flicker: false, dist: 28 },
+  { x: 0, z: 24, intensity: 16, color: 0xf5c278, flicker: false, dist: 24 },
   // North Evac Elevator: crisp green/cool beacon zone
-  { x: 0, z: -26, intensity: 38, color: 0x8ef5b4, flicker: false, dist: 26 }
+  { x: 0, z: -26, intensity: 18, color: 0x72e69e, flicker: false, dist: 22 }
 ];
 
 // Interactive Story Objectives (linked with STORY_STAGES in constants.js)

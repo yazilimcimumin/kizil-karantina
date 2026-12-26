@@ -1288,6 +1288,117 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
 }
 
+/* Taktiksel Minimap */
+.minimap-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+#minimap-canvas {
+  width: 156px;
+  height: 156px;
+  display: block;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.minimap-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.lg-obj {
+  color: var(--amber);
+}
+
+.lg-en {
+  color: var(--accent);
+}
+
+/* Lobi Bekleme Odası */
+.waiting-stack {
+  max-width: 420px;
+  gap: 16px;
+}
+
+.waiting-lan-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 360px;
+  padding: 9px 12px;
+  background: rgba(6, 10, 15, 0.72);
+  border-left: 2px solid var(--cyan);
+}
+
+.waiting-players-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.waiting-players {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: rgba(8, 12, 18, 0.72);
+  border-left: 2px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.wp-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wp-badge {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  padding: 2px 6px;
+  color: var(--amber);
+  border: 1px solid rgba(240, 180, 41, 0.5);
+}
+
+.wp-badge.ready {
+  color: var(--green);
+  border-color: rgba(66, 230, 149, 0.45);
+}
+
+.waiting-guest {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+  padding: 12px 14px;
+  max-width: 360px;
+  border-left: 2px solid var(--amber);
+  background: rgba(240, 180, 41, 0.08);
+}
+
+.pulse-dot.amber {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
 /* Mobil / Dar Ekran Düzeni */
 @media (max-width: 640px) {
   .menu-screen,

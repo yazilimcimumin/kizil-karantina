@@ -4,6 +4,17 @@ export class HUD {
       lobby: document.getElementById('lobby'),
       hud: document.getElementById('hud'),
       pauseOverlay: document.getElementById('pause-overlay'),
+      waitingOverlay: document.getElementById('waiting-overlay'),
+      waitingLanUrl: document.getElementById('waiting-lan-url'),
+      btnWaitingCopy: document.getElementById('btn-waiting-copy'),
+      waitingCount: document.getElementById('waiting-count'),
+      waitingPlayers: document.getElementById('waiting-players'),
+      waitingHostArea: document.getElementById('waiting-host-area'),
+      waitingGuestArea: document.getElementById('waiting-guest-area'),
+      btnStartMatch: document.getElementById('btn-start-match'),
+      btnWaitingSettings: document.getElementById('btn-waiting-settings'),
+      btnWaitingMic: document.getElementById('btn-waiting-mic'),
+      minimapCanvas: document.getElementById('minimap-canvas'),
       settingsOverlay: document.getElementById('settings-overlay'),
       gameoverOverlay: document.getElementById('gameover-overlay'),
       victoryOverlay: document.getElementById('victory-overlay'),
@@ -104,9 +115,47 @@ export class HUD {
     this.el.lobby.classList.remove('hidden', 'is-leaving');
     this.el.hud.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
+    this.el.waitingOverlay?.classList.add('hidden');
     this.el.settingsOverlay?.classList.add('hidden');
     this.el.gameoverOverlay.classList.add('hidden');
     this.el.victoryOverlay.classList.add('hidden');
+  }
+
+  showWaitingRoom() {
+    this.el.lobby.classList.add('is-leaving');
+    clearTimeout(this.lobbyFadeTimer);
+    this.lobbyFadeTimer = setTimeout(() => {
+      this.el.lobby.classList.add('hidden');
+    }, 520);
+    this.el.waitingOverlay?.classList.remove('hidden');
+    this.el.hud.classList.add('hidden');
+    this.el.pauseOverlay.classList.add('hidden');
+    this.el.settingsOverlay?.classList.add('hidden');
+  }
+
+  updateWaitingRoom(players, hostId, selfId) {
+    if (!this.el.waitingPlayers) return;
+    if (this.el.waitingCount) this.el.waitingCount.textContent = String(players.length);
+    const isHost = !hostId || hostId === selfId;
+    this.el.waitingHostArea?.classList.toggle('hidden', !isHost);
+    this.el.waitingGuestArea?.classList.toggle('hidden', isHost);
+
+    this.el.waitingPlayers.innerHTML = players
+      .map((p) => {
+        const isLeader = p.id === hostId;
+        const badge = isLeader ? '<span class="wp-badge">LİDER</span>' : '<span class="wp-badge ready">HAZIR</span>';
+        const meTag = p.id === selfId ? ' (SEN)' : '';
+        return `
+          <div class="wp-row" style="border-left-color:${p.color}">
+            <div class="wp-left">
+              <span class="sq-dot" style="background:${p.color}"></span>
+              <span>${p.name}${meTag}</span>
+            </div>
+            ${badge}
+          </div>
+        `;
+      })
+      .join('');
   }
 
   showGame() {
@@ -115,6 +164,7 @@ export class HUD {
     this.lobbyFadeTimer = setTimeout(() => {
       this.el.lobby.classList.add('hidden');
     }, 520);
+    this.el.waitingOverlay?.classList.add('hidden');
     this.el.hud.classList.remove('hidden');
     this.el.pauseOverlay.classList.add('hidden');
     this.el.settingsOverlay?.classList.add('hidden');
@@ -165,6 +215,9 @@ export class HUD {
     if (this.el.menuLanStatus) {
       this.el.menuLanStatus.textContent = ips.length > 0 ? `LAN HAZIR // ${ips[0]}:${port}` : `YEREL SUNUCU HAZIR`;
     }
+    if (this.el.waitingLanUrl) {
+      this.el.waitingLanUrl.textContent = `LAN: ${url}`;
+    }
   }
 
   setSector(name) {
@@ -214,6 +267,10 @@ export class HUD {
     if (this.el.btnSetMicToggle) {
       this.el.btnSetMicToggle.textContent = enabled ? 'MİKROFON: AÇIK' : 'MİKROFON: KAPALI';
       this.el.btnSetMicToggle.classList.toggle('active', enabled);
+    }
+    if (this.el.btnWaitingMic) {
+      this.el.btnWaitingMic.textContent = enabled ? 'MİKROFON: AÇIK' : 'MİKROFON: KAPALI';
+      this.el.btnWaitingMic.classList.toggle('active', enabled);
     }
     this.el.micHudBadge.textContent = enabled ? (speaking ? 'MİKROFON: KONUŞUYOR' : `MİK: ${text}`) : 'MİK: KAPALI [V]';
     this.el.micHudBadge.classList.toggle('speaking', speaking);
