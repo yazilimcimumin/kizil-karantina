@@ -37,8 +37,14 @@ export class GameLoop {
     this.hasFuel = false;
     this.evacTimer = 0;
     this.dayTime = 0.28; // 0.28 = crisp Morning when emerging!
-    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d }));
+    this.dayCount = 1;
+    this.endlessMode = false;
+    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d, barricaded: false }));
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
+    this.defenses = [];
+    this.nextDefenseId = 1;
+    this.helicopter = { phase: 'idle', x: 0, y: 42, z: -135, yaw: 0 };
+    this.heliBoardedIds = new Set();
 
     this.lastTick = Date.now();
     this.interval = null;
@@ -180,8 +186,13 @@ export class GameLoop {
     this.zone = 'surface';
     this.storyStage = 5;
     this.dayTime = 0.28; // Morning when players emerge!
-    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d }));
+    this.dayCount = 1;
+    this.endlessMode = false;
+    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d, barricaded: false }));
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
+    this.defenses = [];
+    this.helicopter = { phase: 'idle', x: 0, y: 42, z: -135, yaw: 0 };
+    this.heliBoardedIds = new Set();
     this.enemies.clear();
     this.activePickups = new Set(SURFACE_PICKUP_SPAWNS.map((p) => p.id));
     this.enemiesToSpawn = 5; // Calm morning at first
@@ -247,20 +258,68 @@ export class GameLoop {
       this.storyStage = 7;
       this.evacTimer = 32;
       this.enemiesToSpawn += 10;
+      this.helicopter = { phase: 'approaching', x: 0, y: 38, z: -128, yaw: 0 };
       this.emitStoryUpdate();
       this.emitVoiceAnnounceForStage(7);
     } else if (this.storyStage === 8 && nodeId === 'helipad') {
-      this.waveState = 'victory';
-      this.io.emit('victory', {
-        wave: this.wave,
-        players: Array.from(this.players.values()).map((pl) => ({
-          name: pl.name,
-          kills: pl.kills,
-          score: pl.score,
-          color: pl.color
-        }))
-      });
+      this.heliBoardedIds.add(playerId);
+      const aliveCount = Array.from(this.players.values()).filter((pl) => pl.alive).length;
+      if (this.heliBoardedIds.size >= Math.max(1, aliveCount)) {
+        this.waveState = 'victory';
+        this.io.emit('victory', {
+          wave: this.wave,
+          dayCount: this.dayCount,
+          allowEndless: true,
+          players: Array.from(this.players.values()).map((pl) => ({
+            name: pl.name,
+            kills: pl.kills,
+            score: pl.score,
+            color: pl.color
+          }))
+        });
+      } else {
+        this.io.emit('heliBoardUpdate', {
+          boarded: this.heliBoardedIds.size,
+          total: aliveCount,
+          lastName: p.name
+        });
+      }
     }
+  }
+
+  handleContinueEndless() {
+    this.endlessMode = true;
+    this.waveState = 'active';
+    this.heliBoardedIds.clear();
+    this.enemiesToSpawn += 8;
+    this.io.emit('matchContinuedEndless', { dayCount: this.dayCount });
+  }
+
+  handleBarricadeDoor(playerId, doorId) {
+    const p = this.players.get(playerId);
+    const door = this.doors.find((d) => d.id === doorId);
+    if (!p || !door) return;
+    if (Math.hypot(p.x - door.x, p.z - door.z) > 4.8) return;
+    door.broken = false;
+    door.open = false;
+    door.barricaded = true;
+    door.maxHp = 180;
+    door.hp = 180;
+    this.io.emit('doorDamaged', { id: door.id, hp: door.hp, broken: false, barricaded: true });
+  }
+
+  handlePlaceDefense(playerId, data) {
+    const p = this.players.get(playerId);
+    if (!p || !p.alive || this.defenses.length >= 12) return;
+    const type = data?.type === 'turret' ? 'turret' : 'wire';
+    this.defenses.push({
+      id: `def_${this.nextDefenseId++}`,
+      type,
+      x: Number(data.x) || p.x,
+      z: Number(data.z) || p.z,
+      hp: type === 'turret' ? 120 : 90,
+      cooldown: 0
+    });
   }
 
   handleDoorToggle(playerId, doorId) {
@@ -525,7 +584,89 @@ export class GameLoop {
 
     // Advance outdoor Day/Night cycle (240s full day)
     if (this.zone === 'surface') {
+      const prev = this.dayTime;
       this.dayTime = (this.dayTime + dt / 240) % 1;
+      if (this.dayTime < prev) {
+        this.dayCount += 1;
+        this.io.emit('voiceAnnounce', {
+          speaker: 'SİSTEM',
+          text: `Gün ${this.dayCount} başladı. Sis dağılıyor, kaynak toplayın ve barikatları güçlendirin.`
+        });
+      }
+
+      // Drive real 3D Rescue Helicopter approach -> scan -> land sequence!
+      if (this.storyStage === 7) {
+        const progress = Math.max(0, Math.min(1, 1 - this.evacTimer / 32));
+        if (progress < 0.45) {
+          const t = progress / 0.45;
+          this.helicopter.phase = 'approaching';
+          this.helicopter.x = Math.sin(t * Math.PI) * 14;
+          this.helicopter.y = 38 - t * 20;
+          this.helicopter.z = -128 + t * 72;
+          this.helicopter.yaw = Math.sin(t * Math.PI) * 0.18;
+        } else if (progress < 0.78) {
+          const t = (progress - 0.45) / 0.33;
+          this.helicopter.phase = 'scanning';
+          this.helicopter.x = Math.sin(t * Math.PI * 2) * 8;
+          this.helicopter.y = 18 - t * 4;
+          this.helicopter.z = -56 + Math.cos(t * Math.PI * 2) * 5;
+          this.helicopter.yaw = Math.sin(t * Math.PI * 2) * 0.35;
+        } else {
+          const t = (progress - 0.78) / 0.22;
+          this.helicopter.phase = 'landing';
+          this.helicopter.x = 0;
+          this.helicopter.y = 14 * (1 - t);
+          this.helicopter.z = -56;
+          this.helicopter.yaw = 0;
+        }
+      } else if (this.storyStage >= 8 && !this.endlessMode) {
+        this.helicopter.phase = 'landed';
+        this.helicopter.x = 0;
+        this.helicopter.y = 0;
+        this.helicopter.z = -56;
+        this.helicopter.yaw = 0;
+      }
+
+      // Auto-turret & barbed wire defense updates
+      for (const df of this.defenses) {
+        if (df.type === 'turret') {
+          df.cooldown = Math.max(0, df.cooldown - dt);
+          if (df.cooldown <= 0 && this.enemies.size > 0) {
+            let best = null;
+            let bestD = 16;
+            for (const em of this.enemies.values()) {
+              const d = Math.hypot(em.x - df.x, em.z - df.z);
+              if (d < bestD) { bestD = d; best = em; }
+            }
+            if (best) {
+              df.cooldown = 0.55;
+              best.hp -= 24;
+              this.io.emit('playerFired', {
+                id: 'turret',
+                weapon: 'rifle',
+                ox: df.x, oy: 1.2, oz: df.z,
+                ex: best.x, ey: 1.1, ez: best.z
+              });
+              if (best.hp <= 0) {
+                this.enemies.delete(best.id);
+                this.io.emit('enemyKilled', {
+                  enemyId: best.id, killerId: '', killerName: 'TARET',
+                  x: best.x, z: best.z, headshot: false, type: best.type
+                });
+              }
+            }
+          }
+        } else {
+          // Barbed wire slows & damages zombies walking through it
+          for (const em of this.enemies.values()) {
+            if (Math.hypot(em.x - df.x, em.z - df.z) < 1.35) {
+              em.hp -= 10 * dt;
+              em.x -= Math.sin(em.yaw) * em.speed * 0.48 * dt;
+              em.z -= Math.cos(em.yaw) * em.speed * 0.48 * dt;
+            }
+          }
+        }
+      }
     }
 
     const isNight = this.zone === 'surface' && (this.dayTime < 0.2 || this.dayTime > 0.72);
@@ -709,6 +850,10 @@ export class GameLoop {
     this.io.emit('state', {
       zone: this.zone,
       dayTime: +this.dayTime.toFixed(4),
+      dayCount: this.dayCount,
+      endlessMode: this.endlessMode,
+      helicopter: this.zone === 'surface' ? this.helicopter : { phase: 'idle' },
+      defenses: this.zone === 'surface' ? this.defenses : [],
       doors: this.zone === 'surface' ? this.doors : [],
       vehicles: this.zone === 'surface' ? this.vehicles : [],
       wave: this.wave,

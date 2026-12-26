@@ -1334,6 +1334,27 @@ input[type='range']::-moz-range-thumb {
   color: var(--accent);
 }
 
+.clock-chip,
+.inv-chip {
+  padding: 3px 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(243, 246, 249, 0.9);
+  border-right: 2px solid var(--amber);
+  background: linear-gradient(270deg, rgba(6, 9, 13, 0.68), transparent);
+}
+
+.inv-chip {
+  font-size: 9px;
+  border-right-color: var(--cyan);
+  color: var(--muted);
+}
+
+.inv-chip strong {
+  color: #fff;
+}
+
 /* Lobi Bekleme Odası */
 .waiting-stack {
   max-width: 420px;

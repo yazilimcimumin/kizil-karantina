@@ -102,8 +102,11 @@ export class Game {
     this.supplies = {
       bandages: 1,
       alcohol: 1,
-      rag: 1
+      rag: 1,
+      scrap: 6
     };
+    this.dayCount = 1;
+    this.helicopterState = { phase: 'idle' };
     this.healTimer = 0;
     this.reviveTimer = 0;
 
@@ -179,10 +182,19 @@ export class Game {
         if (d) {
           d.hp = data.hp;
           d.broken = data.broken;
+          if (data.barricaded !== undefined) d.barricaded = data.barricaded;
           if (data.broken) d.open = true;
         }
         this.audio.playDoorBash(!!data.broken);
         if (data.broken) this.hud.addKillFeed('KAPI KIRILDI!', true);
+      },
+      onHeliBoardUpdate: (data) => {
+        this.hud.addKillFeed(`${data.lastName} HELİKOPTERDE (${data.boarded}/${data.total})`, false);
+      },
+      onMatchContinuedEndless: () => {
+        this.hud.hideGameOver();
+        this.requestLock();
+        this.hud.showBanner('SONSUZ MOD', 'HAYATTA KALMAYA DEVAM', 2800);
       },
       onVoiceOffer: (d) => this.voice.handleOffer(d.from, d.offer),
       onVoiceAnswer: (d) => this.voice.handleAnswer(d.from, d.answer),
@@ -476,6 +488,11 @@ export class Game {
     };
     this.hud.el.btnRestart.addEventListener('click', restartFn);
     this.hud.el.btnVictoryRestart.addEventListener('click', restartFn);
+    this.hud.el.btnContinueEndless?.addEventListener('click', () => {
+      this.network.sendContinueEndless();
+      this.hud.hideGameOver();
+      this.requestLock();
+    });
 
     this.hud.el.btnMute.addEventListener('click', () => {
       this.audio.init();
@@ -522,6 +539,9 @@ export class Game {
       if (e.code === 'KeyG') this.throwFlare();
       if (e.code === 'KeyC') this.craftBandage();
       if (e.code === 'KeyE') this.tryInteract();
+      if (e.code === 'KeyB') this.tryBarricadeDoor();
+      if (e.code === 'KeyT') this.tryPlaceDefense('turret');
+      if (e.code === 'KeyX') this.tryPlaceDefense('wire');
       if (e.code === 'KeyV') this.voice.setPttHeld(true);
       if (e.code === 'KeyQ') {
         this.listenMode = true;
@@ -702,16 +722,54 @@ export class Game {
       this.ammoState.rifle.reserve = Math.min(WEAPONS.rifle.reserveMax, this.ammoState.rifle.reserve + 45);
       this.ammoState.shotgun.reserve = Math.min(WEAPONS.shotgun.reserveMax, this.ammoState.shotgun.reserve + 10);
       this.ammoState.pistol.reserve = Math.min(WEAPONS.pistol.reserveMax, this.ammoState.pistol.reserve + 24);
+      this.supplies.scrap = (this.supplies.scrap || 0) + 1;
     } else if (type === 'bandage') {
       this.supplies.bandages++;
     } else if (type === 'alcohol') {
       this.supplies.alcohol++;
+      this.supplies.scrap = (this.supplies.scrap || 0) + 2;
     } else if (type === 'rag') {
       this.supplies.rag++;
+      this.supplies.scrap = (this.supplies.scrap || 0) + 2;
     } else if (type === 'flare') {
       this.flareCount = Math.min(GAME_CONFIG.FLARE_MAX, this.flareCount + 1);
     }
+    this.hud.updateScrap(this.supplies.scrap);
     this.hud.addKillFeed(`ALINDI: ${cfg?.label || type}`, false);
+  }
+
+  tryBarricadeDoor() {
+    if (!this.alive || this.zone !== 'surface') return;
+    if ((this.supplies.scrap || 0) < 2) {
+      this.hud.addKillFeed('BARİKAT İÇİN 2 HURDA GEREKLİ', true);
+      return;
+    }
+    for (const d of this.doorsState) {
+      if (Math.hypot(d.x - this.pos.x, d.z - this.pos.z) < 4.2) {
+        this.supplies.scrap -= 2;
+        this.hud.updateScrap(this.supplies.scrap);
+        this.audio.playBuild();
+        this.network.sendBarricadeDoor(d.id);
+        this.hud.addKillFeed('KAPI BARİKATLANDI (-2 HURDA)', false);
+        return;
+      }
+    }
+  }
+
+  tryPlaceDefense(type = 'turret') {
+    if (!this.alive || this.zone !== 'surface') return;
+    const cost = type === 'turret' ? 4 : 2;
+    if ((this.supplies.scrap || 0) < cost) {
+      this.hud.addKillFeed(`${type === 'turret' ? 'TARET' : 'DİKENLİ TEL'} İÇİN ${cost} HURDA GEREKLİ`, true);
+      return;
+    }
+    const px = this.pos.x - Math.sin(this.yaw) * 2.2;
+    const pz = this.pos.z - Math.cos(this.yaw) * 2.2;
+    this.supplies.scrap -= cost;
+    this.hud.updateScrap(this.supplies.scrap);
+    this.audio.playBuild();
+    this.network.sendPlaceDefense(type, px, pz);
+    this.hud.addKillFeed(`${type === 'turret' ? 'OTOMATİK TARET' : 'DİKENLİ TEL'} KURULDU`, false);
   }
 
   updateStoryUI() {
@@ -962,6 +1020,15 @@ export class Game {
       this.onZoneChanged({ zone: state.zone, players: state.players });
     }
     if (typeof state.dayTime === 'number') this.dayTime = state.dayTime;
+    if (typeof state.dayCount === 'number') this.dayCount = state.dayCount;
+    this.hud.updateClock(this.dayCount, this.dayTime);
+    if (state.helicopter) {
+      this.helicopterState = state.helicopter;
+      this.surfaceMap.helicopter.syncState(state.helicopter);
+    }
+    if (Array.isArray(state.defenses)) {
+      this.surfaceMap.syncDefenses(state.defenses);
+    }
     if (Array.isArray(state.doors)) {
       this.doorsState = state.doors;
       this.surfaceMap.syncDoors(state.doors);
@@ -1510,8 +1577,16 @@ export class Game {
     if (this.zone === 'surface') {
       this.surfaceMap.applyDayNight(this.dayTime, this.scene);
       this.surfaceMap.update(this.elapsed, dt);
+      const heli = this.helicopterState;
+      if (heli && heli.phase !== 'idle') {
+        const hd = Math.hypot(heli.x - this.pos.x, heli.y - this.pos.y, heli.z - this.pos.z);
+        this.audio.updateHelicopterAudio(dt, hd, true);
+      } else {
+        this.audio.updateHelicopterAudio(dt, 999, false);
+      }
     } else {
       this.map.update(this.elapsed, dt);
+      this.audio.updateHelicopterAudio(dt, 999, false);
     }
     this.flares.update(dt, this.elapsed);
     this.pickups.update(this.elapsed);

@@ -50,6 +50,9 @@ export class HUD {
       btnResume: document.getElementById('btn-resume'),
       btnRestart: document.getElementById('btn-restart'),
       btnVictoryRestart: document.getElementById('btn-victory-restart'),
+      btnContinueEndless: document.getElementById('btn-continue-endless'),
+      clockChip: document.getElementById('clock-chip'),
+      scrapCount: document.getElementById('scrap-count'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnMic: document.getElementById('btn-mic'),
@@ -218,6 +221,19 @@ export class HUD {
     if (this.el.waitingLanUrl) {
       this.el.waitingLanUrl.textContent = `LAN: ${url}`;
     }
+  }
+
+  updateClock(dayCount = 1, dayTime = 0.28) {
+    if (!this.el.clockChip) return;
+    const totalMins = Math.floor(((dayTime % 1) + 1) % 1 * 24 * 60);
+    const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const mm = String(Math.floor(totalMins % 60)).padStart(2, '0');
+    const dStr = String(dayCount).padStart(2, '0');
+    this.el.clockChip.textContent = `GÜN ${dStr} // ${hh}:${mm}`;
+  }
+
+  updateScrap(scrap = 0) {
+    if (this.el.scrapCount) this.el.scrapCount.textContent = String(scrap);
   }
 
   setSector(name) {

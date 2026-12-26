@@ -16,6 +16,7 @@ export class AudioEngine {
     this.musicStepTimer = 0;
     this.musicStep = 0;
     this.dripTimer = 2.0;
+    this.rotorTimer = 0;
     this.combatIntensity = 0; // 0 = eerie tension, 1 = full horde combat
     this.muted = false;
     this.musicMuted = false;
@@ -827,6 +828,60 @@ export class AudioEngine {
       o.start(now + i * 0.1);
       o.stop(now + i * 0.1 + 0.52);
     });
+  }
+
+  playBuild() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    // Hammer knock / metallic bolt
+    [0, 0.11].forEach((off, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(i === 0 ? 180 : 240, now + off);
+      o.frequency.exponentialRampToValueAtTime(55, now + off + 0.08);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
+      o.connect(g).connect(this.sfxBus);
+      o.start(now + off);
+      o.stop(now + off + 0.11);
+    });
+  }
+
+  updateHelicopterAudio(dt, distance = 99, active = false) {
+    if (!this.ctx || this.muted || !active || distance > 110) {
+      this.rotorTimer = 0;
+      return;
+    }
+    const atten = Math.max(0.04, 1 / (1 + distance * 0.032));
+    this.rotorTimer -= dt;
+    if (this.rotorTimer <= 0) {
+      this.rotorTimer = 0.095; // ~10.5 Hz blade-pass thump
+      const now = this.ctx.currentTime;
+      const thump = this.ctx.createOscillator();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(72, now);
+      thump.frequency.exponentialRampToValueAtTime(28, now + 0.075);
+      const tg = this.ctx.createGain();
+      tg.gain.setValueAtTime(0.32 * atten, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      thump.connect(tg).connect(this.sfxBus);
+      thump.start(now);
+      thump.stop(now + 0.085);
+
+      const wash = this.ctx.createBufferSource();
+      wash.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(340, now);
+      f.Q.setValueAtTime(1.1, now);
+      const wg = this.ctx.createGain();
+      wg.gain.setValueAtTime(0.14 * atten, now);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      wash.connect(f).connect(wg).connect(this.sfxBus);
+      wash.start(now);
+      wash.stop(now + 0.09);
+    }
   }
 
   updateHeartbeat(dt, hp) {

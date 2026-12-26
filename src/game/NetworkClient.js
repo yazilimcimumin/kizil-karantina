@@ -59,6 +59,8 @@ export class NetworkClient {
     this.socket.on('voiceAnnounce', (data) => this.handlers.onVoiceAnnounce?.(data));
     this.socket.on('doorToggled', (data) => this.handlers.onDoorToggled?.(data));
     this.socket.on('doorDamaged', (data) => this.handlers.onDoorDamaged?.(data));
+    this.socket.on('heliBoardUpdate', (data) => this.handlers.onHeliBoardUpdate?.(data));
+    this.socket.on('matchContinuedEndless', (data) => this.handlers.onMatchContinuedEndless?.(data));
 
     // Story, Pickup & Victory events
     this.socket.on('storyUpdate', (data) => this.handlers.onStoryUpdate?.(data));
@@ -122,5 +124,17 @@ export class NetworkClient {
 
   sendVehicleHitEnemy(enemyId, driverId) {
     if (this.connected) this.socket.emit('vehicleHitEnemy', { enemyId, driverId });
+  }
+
+  sendBarricadeDoor(doorId) {
+    if (this.connected) this.socket.emit('barricadeDoor', { doorId });
+  }
+
+  sendPlaceDefense(type, x, z) {
+    if (this.connected) this.socket.emit('placeDefense', { type, x, z });
+  }
+
+  sendContinueEndless() {
+    if (this.connected) this.socket.emit('continueEndless');
   }
 }

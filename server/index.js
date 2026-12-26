@@ -230,6 +230,18 @@ io.on('connection', (socket) => {
     if (data?.enemyId) game.handleVehicleHitEnemy(data);
   });
 
+  socket.on('barricadeDoor', (data) => {
+    if (data?.doorId) game.handleBarricadeDoor(socket.id, data.doorId);
+  });
+
+  socket.on('placeDefense', (data) => {
+    if (data) game.handlePlaceDefense(socket.id, data);
+  });
+
+  socket.on('continueEndless', () => {
+    game.handleContinueEndless();
+  });
+
   socket.on('playerHeal', (data) => {
     if (data) game.handlePlayerHeal(socket.id, data.amount);
   });
