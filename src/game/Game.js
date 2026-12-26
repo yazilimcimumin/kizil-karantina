@@ -6,11 +6,19 @@ import {
   STORY_NODES,
   LORE_PADS
 } from '../../server/mapData.js';
+import {
+  SURFACE_BOXES,
+  SURFACE_STORY_NODES,
+  getSurfaceSectorName,
+  resolveBoxListCollisions
+} from '../../server/surfaceMapData.js';
 import { ProceduralTextures } from '../engine/Textures.js';
 import { AudioEngine } from '../engine/AudioEngine.js';
+import { VoiceAnnouncer } from '../engine/VoiceAnnouncer.js';
 import { PostFX } from '../engine/PostFX.js';
 import { ParticleSystem } from '../engine/ParticleSystem.js';
 import { FacilityMap } from '../world/FacilityMap.js';
+import { SurfaceVillageMap } from '../world/SurfaceVillageMap.js';
 import { WeaponViewmodel } from '../world/WeaponViewmodel.js';
 import { FlareSystem } from '../world/FlareSystem.js';
 import { PickupSystem } from '../world/PickupSystem.js';
@@ -25,6 +33,7 @@ export class Game {
   constructor() {
     this.hud = new HUD();
     this.audio = new AudioEngine();
+    this.announcer = new VoiceAnnouncer(this.audio);
     this.textures = new ProceduralTextures();
 
     this.scene = new THREE.Scene();
@@ -60,6 +69,8 @@ export class Game {
     this.minimap = new Minimap(this.hud.el.minimapCanvas);
     this.particles = new ParticleSystem(this.scene, this.textures);
     this.map = new FacilityMap(this.scene, this.textures);
+    this.surfaceMap = new SurfaceVillageMap(this.scene, this.textures);
+    this.zone = 'bunker';
     this.weapon = new WeaponViewmodel(this.camera, this.textures);
     this.flares = new FlareSystem(this.scene, this.textures, this.particles);
     this.pickups = new PickupSystem(this.scene);
@@ -124,6 +135,8 @@ export class Game {
     this.storyStage = 0;
     this.activeNodeId = 'gen_switch';
     this.hasSerum = false;
+    this.hasBattery = false;
+    this.hasFuel = false;
     this.evacTimer = 0;
 
     this.keys = new Set();
@@ -149,6 +162,8 @@ export class Game {
       onVictory: (data) => this.onVictory(data),
       onMatchReset: () => this.onMatchReset(),
       onMatchStarted: () => this.onMatchStarted(),
+      onZoneChanged: (data) => this.onZoneChanged(data),
+      onVoiceAnnounce: (data) => this.onVoiceAnnounce(data),
       onVoiceOffer: (d) => this.voice.handleOffer(d.from, d.offer),
       onVoiceAnswer: (d) => this.voice.handleAnswer(d.from, d.answer),
       onVoiceIce: (d) => this.voice.handleIce(d.from, d.candidate),
@@ -602,10 +617,11 @@ export class Game {
       return;
     }
 
-    // 2. Check active story objective node
+    // 2. Check active story objective node (bunker OR surface!)
     if (this.activeNodeId) {
-      const node = STORY_NODES.find((n) => n.id === this.activeNodeId);
-      if (node && Math.hypot(node.x - this.pos.x, node.z - this.pos.z) < 3.4) {
+      const nodeList = this.zone === 'surface' ? SURFACE_STORY_NODES : STORY_NODES;
+      const node = nodeList.find((n) => n.id === this.activeNodeId);
+      if (node && Math.hypot(node.x - this.pos.x, node.z - this.pos.z) < 3.8) {
         this.audio.playObjectiveChime();
         this.network.sendStoryInteract(node.id);
         return;
@@ -647,17 +663,78 @@ export class Game {
     let objText = stage.objective;
     if (this.storyStage === 2 && this.hasSerum) {
       objText = 'Kırmızı Serumu Merkez Dezenfeksiyon Konsoluna kilitle [E].';
+    } else if (this.storyStage === 5 && this.hasBattery && !this.hasFuel) {
+      objText = 'Batarya alındı! Şimdi Köy Marketinden (DOĞU) yakıtı al [E].';
     }
     this.hud.setStory(stage.code, objText);
     this.map.powerOn = this.storyStage >= 1;
-    this.map.setActiveStoryNode(this.activeNodeId, this.storyStage);
+    this.map.setActiveStoryNode(this.zone === 'bunker' ? this.activeNodeId : null, this.storyStage);
+    this.surfaceMap.setActiveStoryNode(this.zone === 'surface' ? this.activeNodeId : null, this.storyStage);
+  }
+
+  onVoiceAnnounce(data) {
+    if (!data?.text) return;
+    this.hud.showRadio(data.speaker || 'KOMUTA', data.text, 7600);
+    this.announcer.speak(data.speaker || 'KOMUTA', data.text);
+  }
+
+  setZone(zone) {
+    const next = zone === 'surface' ? 'surface' : 'bunker';
+    if (this.zone === next) return;
+    this.zone = next;
+    this.minimap?.setZone(next);
+    const isSurface = next === 'surface';
+    this.surfaceMap.setVisible(isSurface);
+    // Toggle bunker-only ceiling/wall meshes cleanly
+    this.scene.traverse((obj) => {
+      if (obj === this.surfaceMap.root || this.surfaceMap.root.children.includes(obj)) return;
+      if (obj.userData?.isBunker) obj.visible = !isSurface;
+    });
+    if (isSurface) {
+      this.scene.background = new THREE.Color(0x1a222b);
+      this.scene.fog = new THREE.FogExp2(0x1c242d, 0.015);
+      this.renderer.toneMappingExposure = 1.05;
+    } else {
+      this.scene.background = new THREE.Color(0x090d11);
+      this.scene.fog = new THREE.FogExp2(0x0c1015, 0.025);
+      this.renderer.toneMappingExposure = 0.94;
+    }
+  }
+
+  onZoneChanged(data) {
+    // Clear bunker enemies when transitioning to the surface village
+    for (const em of this.enemies.values()) this.scene.remove(em.group);
+    this.enemies.clear();
+    this.setZone(data.zone);
+    // Hide bunker room geometry cleanly by toggling all top-level non-surface map groups
+    const keepVisible = new Set([this.camera, this.surfaceMap.root, this.particles.points]);
+    this.scene.children.forEach((child) => {
+      if (data.zone === 'surface') {
+        if (!keepVisible.has(child) && child !== this.surfaceMap.root && child.type !== 'Group') {
+          child.visible = false;
+        }
+        if (child.isLight) child.visible = false;
+        if (child.isMesh && child !== this.surfaceMap.root) child.visible = false;
+      } else {
+        child.visible = true;
+      }
+    });
+    this.surfaceMap.setVisible(data.zone === 'surface');
+    const me = (data.players || []).find((p) => p.id === this.network.id);
+    if (me) {
+      this.pos.set(me.x, GAME_CONFIG.PLAYER_HEIGHT, me.z);
+      this.yaw = me.yaw || 0;
+      this.hp = me.hp;
+    }
+    this.hud.showBanner('YÜZEY // KIZIL KÖY', 'EVLERİ YAĞMALA · KULEYİ AKTİFLEŞTİR', 3600);
+    this.updateStoryUI();
   }
 
   triggerRadioForStage(stageNum) {
     const stage = STORY_STAGES[stageNum];
     if (!stage) return;
-    this.audio.playRadioSquelch();
     this.hud.showRadio(stage.radioSpeaker, stage.radioText, 7200);
+    this.announcer.speak(stage.radioSpeaker, stage.radioText);
   }
 
   onJoined(data) {
@@ -690,12 +767,13 @@ export class Game {
     const changed = data.stage !== this.storyStage;
     this.storyStage = data.stage;
     this.hasSerum = !!data.hasSerum;
+    this.hasBattery = !!data.hasBattery;
+    this.hasFuel = !!data.hasFuel;
     this.activeNodeId = data.activeNodeId;
     this.evacTimer = data.evacTimer || 0;
     this.updateStoryUI();
     if (changed) {
       this.audio.playObjectiveChime();
-      this.triggerRadioForStage(data.stage);
       const st = STORY_STAGES[data.stage];
       if (st) this.hud.showBanner(st.code, st.title, 3200);
     }
@@ -806,6 +884,11 @@ export class Game {
   onMatchReset() {
     for (const em of this.enemies.values()) this.scene.remove(em.group);
     this.enemies.clear();
+    if (this.zone !== 'bunker') {
+      this.scene.children.forEach((child) => { child.visible = true; });
+      this.surfaceMap.setVisible(false);
+      this.setZone('bunker');
+    }
     this.hp = GAME_CONFIG.PLAYER_MAX_HP;
     this.alive = true;
     this.ammoState.rifle = { mag: WEAPONS.rifle.magSize, reserve: 150 };
@@ -819,6 +902,9 @@ export class Game {
   onServerState(state) {
     this.evacTimer = state.evacTimer || 0;
     if (state.hostId) this.hostId = state.hostId;
+    if (state.zone && state.zone !== this.zone) {
+      this.onZoneChanged({ zone: state.zone, players: state.players });
+    }
     this.hud.updateWave(state.wave, state.remaining, this.evacTimer);
     this.hud.updateSquad(state.players, this.network.id);
 
@@ -971,7 +1057,8 @@ export class Game {
       this.raycaster.setFromCamera(ndc, this.camera);
       this.raycaster.far = w.range;
 
-      const wallHits = this.raycaster.intersectObjects(this.map.colliders, false);
+      const activeColliders = this.zone === 'surface' ? this.surfaceMap.colliders : this.map.colliders;
+      const wallHits = this.raycaster.intersectObjects(activeColliders, false);
       const enemyHits = this.raycaster.intersectObjects(enemyMeshes, true);
       const wallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
       const enemyHit = enemyHits.length > 0 && enemyHits[0].distance < wallDist ? enemyHits[0] : null;
@@ -1069,10 +1156,11 @@ export class Game {
       if (pk) prompt = `[E] ${pk.cfg.label} AL`;
     }
 
-    // 4. Story node prompt
+    // 4. Story node prompt (bunker or surface)
     if (!prompt && this.activeNodeId) {
-      const node = STORY_NODES.find((n) => n.id === this.activeNodeId);
-      if (node && Math.hypot(node.x - this.pos.x, node.z - this.pos.z) < 3.4) {
+      const nodeList = this.zone === 'surface' ? SURFACE_STORY_NODES : STORY_NODES;
+      const node = nodeList.find((n) => n.id === this.activeNodeId);
+      if (node && Math.hypot(node.x - this.pos.x, node.z - this.pos.z) < 3.8) {
         prompt = node.label;
       }
     }
@@ -1150,12 +1238,16 @@ export class Game {
       this.onGround = true;
     }
 
-    const resolved = resolveCircleCollisions(this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS);
+    const resolved = this.zone === 'surface'
+      ? resolveBoxListCollisions(SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS)
+      : resolveCircleCollisions(this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS);
     this.pos.x = resolved.x;
     this.pos.z = resolved.z;
 
     // Sector location indicator update
-    const sector = getSectorName(this.pos.x, this.pos.z);
+    const sector = this.zone === 'surface'
+      ? getSurfaceSectorName(this.pos.x, this.pos.z)
+      : getSectorName(this.pos.x, this.pos.z);
     if (sector !== this.lastSector) {
       this.lastSector = sector;
       this.hud.setSector(sector);
@@ -1189,10 +1281,13 @@ export class Game {
       this.fireWeapon();
     }
 
-    // Smooth ADS FOV zoom per weapon
-    const targetFov = this.ads ? w.adsFov : wantsSprint ? 81 : this.listenMode ? 70 : 75;
-    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 11));
-    this.camera.updateProjectionMatrix();
+    // Smooth ADS FOV zoom per weapon (only updateProjectionMatrix when changed — fixes sprint lag!)
+    const targetFov = this.ads ? w.adsFov : wantsSprint ? 80 : this.listenMode ? 70 : 75;
+    const nextFov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 11));
+    if (Math.abs(nextFov - this.camera.fov) > 0.05) {
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
 
     this.weapon.update(dt, {
       isMoving,
@@ -1263,13 +1358,18 @@ export class Game {
     }
     this.hud.updateMicVu(this.voice.getLevel());
 
-    this.map.update(this.elapsed, dt);
+    if (this.zone === 'surface') {
+      this.surfaceMap.update(this.elapsed);
+    } else {
+      this.map.update(this.elapsed, dt);
+    }
     this.flares.update(dt, this.elapsed);
     this.pickups.update(this.elapsed);
     this.particles.update(dt);
 
     if (this.started) {
       this.minimap?.render({
+        zone: this.zone,
         playerPos: this.pos,
         playerYaw: this.yaw,
         remotePlayers: this.remotePlayers,

@@ -365,6 +365,9 @@ export class HUD {
   }
 
   updateSquad(players, selfId) {
+    const key = players.map((p) => `${p.id}:${Math.round(p.hp)}:${p.kills}:${p.alive ? 1 : 0}:${p.speaking ? 1 : 0}`).join('|');
+    if (this._lastSquadKey === key) return;
+    this._lastSquadKey = key;
     this.el.squadList.innerHTML = players
       .map((p) => {
         const isSelf = p.id === selfId;

@@ -1,5 +1,12 @@
-import { GAME_CONFIG, ENEMY_TYPES, PLAYER_COLORS } from '../shared/constants.js';
+import { GAME_CONFIG, ENEMY_TYPES, PLAYER_COLORS, STORY_STAGES } from '../shared/constants.js';
 import { ENEMY_SPAWNS, PLAYER_SPAWNS, PICKUP_SPAWNS, resolveCircleCollisions } from './mapData.js';
+import {
+  SURFACE_BOXES,
+  SURFACE_PLAYER_SPAWNS,
+  SURFACE_ENEMY_SPAWNS,
+  SURFACE_PICKUP_SPAWNS,
+  resolveBoxListCollisions
+} from './surfaceMapData.js';
 
 export class GameLoop {
   constructor(io) {
@@ -18,9 +25,12 @@ export class GameLoop {
     this.breakTimer = 0;
     this.gameOverTimer = 0;
 
-    // Co-op Story Progression
-    this.storyStage = 0; // 0..4
+    // Co-op Story Progression (bunker -> surface village!)
+    this.zone = 'bunker'; // 'bunker' | 'surface'
+    this.storyStage = 0; // 0..8
     this.hasSerum = false;
+    this.hasBattery = false;
+    this.hasFuel = false;
     this.evacTimer = 0;
 
     this.lastTick = Date.now();
@@ -32,7 +42,20 @@ export class GameLoop {
     if (this.storyStage === 1) return 'lab_terminal';
     if (this.storyStage === 2) return this.hasSerum ? 'center_console' : 'serum_capsule';
     if (this.storyStage === 4) return 'evac_elevator';
+    if (this.storyStage === 5) return !this.hasBattery ? 'clinic_supply' : 'market_supply';
+    if (this.storyStage === 6) return 'radio_tower';
+    if (this.storyStage === 8) return 'helipad';
     return null;
+  }
+
+  emitVoiceAnnounceForStage(stageId) {
+    const st = STORY_STAGES[stageId];
+    if (!st) return;
+    this.io.emit('voiceAnnounce', {
+      speaker: st.radioSpeaker,
+      text: st.radioText,
+      stage: stageId
+    });
   }
 
   start() {
@@ -92,6 +115,7 @@ export class GameLoop {
     if (this.hostId && requesterId !== this.hostId) return false;
     this.resetMatch(false);
     this.io.emit('matchStarted', { wave: this.wave, hostId: this.hostId });
+    this.emitVoiceAnnounceForStage(0);
     this.broadcastSnapshot();
     return true;
   }
@@ -99,9 +123,12 @@ export class GameLoop {
   resetMatch(toWaiting = false) {
     this.enemies.clear();
     this.activePickups = new Set(PICKUP_SPAWNS.map((p) => p.id));
+    this.zone = 'bunker';
     this.wave = 1;
     this.storyStage = 0;
     this.hasSerum = false;
+    this.hasBattery = false;
+    this.hasFuel = false;
     this.evacTimer = 0;
     this.enemiesToSpawn = 0;
     this.spawnTimer = 0;
@@ -132,11 +159,40 @@ export class GameLoop {
 
   emitStoryUpdate() {
     this.io.emit('storyUpdate', {
+      zone: this.zone,
       stage: this.storyStage,
       hasSerum: this.hasSerum,
+      hasBattery: this.hasBattery,
+      hasFuel: this.hasFuel,
       activeNodeId: this.getActiveStoryNodeId(),
       evacTimer: Math.ceil(this.evacTimer)
     });
+  }
+
+  transitionToSurface() {
+    this.zone = 'surface';
+    this.storyStage = 5;
+    this.enemies.clear();
+    this.activePickups = new Set(SURFACE_PICKUP_SPAWNS.map((p) => p.id));
+    this.enemiesToSpawn = 8;
+    this.spawnTimer = 4.0;
+    let idx = 0;
+    for (const p of this.players.values()) {
+      const sp = SURFACE_PLAYER_SPAWNS[idx % SURFACE_PLAYER_SPAWNS.length];
+      p.x = sp.x;
+      p.z = sp.z;
+      p.yaw = sp.yaw;
+      p.pitch = 0;
+      p.hp = Math.min(GAME_CONFIG.PLAYER_MAX_HP, p.hp + 35);
+      p.alive = true;
+      idx++;
+    }
+    this.io.emit('zoneChanged', {
+      zone: 'surface',
+      players: Array.from(this.players.values()).map((pl) => ({ id: pl.id, x: pl.x, z: pl.z, yaw: pl.yaw, hp: pl.hp }))
+    });
+    this.emitStoryUpdate();
+    this.emitVoiceAnnounceForStage(5);
   }
 
   handleStoryInteract(playerId, nodeId) {
@@ -146,19 +202,44 @@ export class GameLoop {
     if (this.storyStage === 0 && nodeId === 'gen_switch') {
       this.storyStage = 1;
       this.emitStoryUpdate();
+      this.emitVoiceAnnounceForStage(1);
     } else if (this.storyStage === 1 && nodeId === 'lab_terminal') {
       this.storyStage = 2;
       this.hasSerum = false;
       this.emitStoryUpdate();
+      this.emitVoiceAnnounceForStage(2);
     } else if (this.storyStage === 2 && nodeId === 'serum_capsule' && !this.hasSerum) {
       this.hasSerum = true;
       this.emitStoryUpdate();
     } else if (this.storyStage === 2 && nodeId === 'center_console' && this.hasSerum) {
       this.storyStage = 3;
-      this.evacTimer = GAME_CONFIG.EVAC_HOLD_TIME;
-      this.enemiesToSpawn += 10; // Intense evacuation swarm!
+      this.evacTimer = 28;
+      this.enemiesToSpawn += 8;
       this.emitStoryUpdate();
+      this.emitVoiceAnnounceForStage(3);
     } else if (this.storyStage === 4 && nodeId === 'evac_elevator') {
+      this.transitionToSurface();
+    } else if (this.storyStage === 5 && nodeId === 'clinic_supply' && !this.hasBattery) {
+      this.hasBattery = true;
+      if (this.hasBattery && this.hasFuel) {
+        this.storyStage = 6;
+        this.emitVoiceAnnounceForStage(6);
+      }
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 5 && nodeId === 'market_supply' && !this.hasFuel) {
+      this.hasFuel = true;
+      if (this.hasBattery && this.hasFuel) {
+        this.storyStage = 6;
+        this.emitVoiceAnnounceForStage(6);
+      }
+      this.emitStoryUpdate();
+    } else if (this.storyStage === 6 && nodeId === 'radio_tower') {
+      this.storyStage = 7;
+      this.evacTimer = 32;
+      this.enemiesToSpawn += 10;
+      this.emitStoryUpdate();
+      this.emitVoiceAnnounceForStage(7);
+    } else if (this.storyStage === 8 && nodeId === 'helipad') {
       this.waveState = 'victory';
       this.io.emit('victory', {
         wave: this.wave,
@@ -223,9 +304,10 @@ export class GameLoop {
   }
 
   spawnEnemy() {
-    let bestSpawn = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
+    const pool = this.zone === 'surface' ? SURFACE_ENEMY_SPAWNS : ENEMY_SPAWNS;
+    let bestSpawn = pool[Math.floor(Math.random() * pool.length)];
     for (let tries = 0; tries < 5; tries++) {
-      const cand = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
+      const cand = pool[Math.floor(Math.random() * pool.length)];
       let minD = Infinity;
       for (const p of this.players.values()) {
         if (!p.alive) continue;
@@ -383,13 +465,14 @@ export class GameLoop {
       return;
     }
 
-    // Evacuation countdown during Stage 3
-    if (this.storyStage === 3) {
+    // Evacuation / defense countdowns (Stage 3 Bunker, Stage 7 Surface Radio Tower)
+    if (this.storyStage === 3 || this.storyStage === 7) {
       this.evacTimer -= dt;
       if (this.evacTimer <= 0) {
         this.evacTimer = 0;
-        this.storyStage = 4;
+        this.storyStage = this.storyStage === 3 ? 4 : 8;
         this.emitStoryUpdate();
+        this.emitVoiceAnnounceForStage(this.storyStage);
       }
     }
 
@@ -462,7 +545,9 @@ export class GameLoop {
         e.knockZ *= Math.max(0, 1 - dt * 9);
       }
 
-      const resolved = resolveCircleCollisions(e.x, e.z, e.radius);
+      const resolved = this.zone === 'surface'
+        ? resolveBoxListCollisions(SURFACE_BOXES, e.x, e.z, e.radius)
+        : resolveCircleCollisions(e.x, e.z, e.radius);
       e.x = resolved.x;
       e.z = resolved.z;
 
@@ -520,12 +605,15 @@ export class GameLoop {
     }
 
     this.io.emit('state', {
+      zone: this.zone,
       wave: this.wave,
       waveState: this.waveState,
       hostId: this.hostId,
       remaining: this.enemiesToSpawn + this.enemies.size,
       storyStage: this.storyStage,
       hasSerum: this.hasSerum,
+      hasBattery: this.hasBattery,
+      hasFuel: this.hasFuel,
       activeNodeId: this.getActiveStoryNodeId(),
       evacTimer: Math.ceil(this.evacTimer),
       pickups: Array.from(this.activePickups),

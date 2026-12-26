@@ -21,7 +21,7 @@ export class AudioEngine {
     this.musicMuted = false;
     this.masterVolume = 0.75;
     this.sfxVolume = 0.9;
-    this.musicVolume = 0.42;
+    this.musicVolume = 0.58;
   }
 
   init() {
@@ -157,9 +157,9 @@ export class AudioEngine {
     drone.frequency.setValueAtTime(36.7, now); // Low D1
     const droneFilter = this.ctx.createBiquadFilter();
     droneFilter.type = 'lowpass';
-    droneFilter.frequency.setValueAtTime(88, now);
+    droneFilter.frequency.setValueAtTime(118, now);
     const droneGain = this.ctx.createGain();
-    droneGain.gain.setValueAtTime(0.18, now);
+    droneGain.gain.setValueAtTime(0.24, now);
     drone.connect(droneFilter).connect(droneGain).connect(this.tensionGain);
     drone.start();
 
@@ -170,9 +170,9 @@ export class AudioEngine {
     const padLfo = this.ctx.createOscillator();
     padLfo.frequency.setValueAtTime(0.18, now);
     const padLfoG = this.ctx.createGain();
-    padLfoG.gain.setValueAtTime(0.05, now);
+    padLfoG.gain.setValueAtTime(0.06, now);
     const padG = this.ctx.createGain();
-    padG.gain.setValueAtTime(0.08, now);
+    padG.gain.setValueAtTime(0.14, now);
     padLfo.connect(padLfoG).connect(padG.gain);
     pad.connect(padG).connect(this.tensionGain);
     pad.start();
@@ -229,37 +229,57 @@ export class AudioEngine {
   playMusicStep(step) {
     const now = this.ctx.currentTime;
 
-    // Phrygian horror bassline in D (D2, Eb2, F2, D2, G2, Eb2)
+    // Phrygian horror bassline in D — always subtly audible, intensifies in combat!
     const bassNotes = [73.42, 73.42, 77.78, 73.42, 87.31, 73.42, 98.0, 77.78];
-    if (this.combatIntensity > 0.12 && step % 2 === 0) {
+    if (step % 4 === 0 || (this.combatIntensity > 0.15 && step % 2 === 0)) {
       const freq = bassNotes[(step >> 2) % bassNotes.length];
       const osc = this.ctx.createOscillator();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(freq, now);
       const f = this.ctx.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.setValueAtTime(220 + this.combatIntensity * 420, now);
-      f.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+      f.frequency.setValueAtTime(190 + this.combatIntensity * 460, now);
+      f.frequency.exponentialRampToValueAtTime(90, now + 0.34);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.24, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.connect(f).connect(g).connect(this.combatGain);
+      const baseVol = this.combatIntensity > 0.15 ? 0.28 : 0.13;
+      g.gain.setValueAtTime(baseVol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(f).connect(g).connect(this.tensionGain);
       osc.start(now);
-      osc.stop(now + 0.25);
+      osc.stop(now + 0.38);
     }
 
-    // Industrial kick/taiko pulse on beats 0, 8, 12, 16, 24, 28
-    if (this.combatIntensity > 0.22 && (step === 0 || step === 8 || step === 12 || step === 16 || step === 24 || step === 28)) {
+    // Industrial kick/taiko pulse
+    if (step === 0 || step === 16 || (this.combatIntensity > 0.2 && (step === 8 || step === 12 || step === 24 || step === 28))) {
       const k = this.ctx.createOscillator();
       k.type = 'sine';
-      k.frequency.setValueAtTime(115, now);
-      k.frequency.exponentialRampToValueAtTime(36, now + 0.18);
+      k.frequency.setValueAtTime(118, now);
+      k.frequency.exponentialRampToValueAtTime(36, now + 0.2);
       const kg = this.ctx.createGain();
-      kg.gain.setValueAtTime(0.45, now);
-      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      k.connect(kg).connect(this.combatGain);
+      kg.gain.setValueAtTime(this.combatIntensity > 0.2 ? 0.48 : 0.22, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      k.connect(kg).connect(this.tensionGain);
       k.start(now);
-      k.stop(now + 0.23);
+      k.stop(now + 0.25);
+    }
+
+    // Haunting TLOU-style minor arpeggio notes (clearly audible even in calm exploration!)
+    const arpPattern = [293.66, 0, 349.23, 0, 440.0, 0, 329.63, 0, 277.18, 0, 329.63, 0, 415.3, 0, 349.23, 0];
+    const arpNote = arpPattern[step % arpPattern.length];
+    if (arpNote > 0 && step % 2 === 0) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(arpNote, now);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(1400, now);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.95);
+      osc.connect(f).connect(g).connect(this.tensionGain);
+      osc.start(now);
+      osc.stop(now + 1.0);
     }
 
     // Metallic tense shaker on offbeats during combat

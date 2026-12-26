@@ -184,42 +184,83 @@ export const PICKUP_TYPES = {
 export const STORY_STAGES = [
   {
     id: 0,
+    zone: 'bunker',
     code: 'BÖLÜM 01',
     title: 'UYANMA VE GÜÇ',
     objective: 'Jeneratör Odasındaki (BATI) ana şalteri devreye al [E].',
     radioSpeaker: 'KOMUTA // ALFA',
-    radioText: 'Sektör-04 ile temas kesildi. Acil aydınlatma çöküyor. Batıdaki Jeneratör Odasına ilerleyip ana şalteri açın — dikkatli olun, içeride yalnız değilsiniz.'
+    radioText: 'Sektör-04 ile temas kesildi. Acil aydınlatma çöküyor. Batıdaki Jeneratör Odasına ilerleyip ana şalteri açın.'
   },
   {
     id: 1,
+    zone: 'bunker',
     code: 'BÖLÜM 02',
     title: 'VERİ KURTARMA',
     objective: 'LAB-A (DOĞU) terminalinden Dr. Yılmaz\'ın karantina verilerini indir [E].',
     radioSpeaker: 'DR. YILMAZ // KAYIT',
-    radioText: 'Güç geri geldi! Eğer bunu duyuyorsanız, doğu kanadındaki LAB-A terminaline gidin. Kırmızı Spor salgınının genetik şifresi hâlâ orada.'
+    radioText: 'Güç geri geldi! Eğer bunu duyuyorsanız, doğu kanadındaki LAB-A terminaline gidin. Kırmızı Spor salgınının şifresi hâlâ orada.'
   },
   {
     id: 2,
+    zone: 'bunker',
     code: 'BÖLÜM 03',
     title: 'BİYOLOJİK ÖRNEK',
     objective: 'LAB-A kapsülündeki Kırmızı Serumu al ve Merkez Platforma getir [E].',
     radioSpeaker: 'DR. YILMAZ // KAYIT',
-    radioText: 'Veriler alındı. Şimdi kapsüldeki aktif serum örneğini Merkez Dezenfeksiyon Konsoluna kilitleyin. Tahliye asansörünü manuel açacağız.'
+    radioText: 'Veriler alındı. Şimdi kapsüldeki aktif serum örneğini Merkez Dezenfeksiyon Konsoluna kilitleyin.'
   },
   {
     id: 3,
+    zone: 'bunker',
     code: 'BÖLÜM 04',
     title: 'TAHLİYE PROTOKOLÜ',
     objective: 'Siren aktif! Kuzeydeki Tahliye Asansörü açılana kadar hayatta kal.',
     radioSpeaker: 'SİSTEM // UYARI',
-    radioText: 'DİKKAT: Tahliye asansörü yüzeye indiriliyor. Bütün karantina kapıları açıldı — tüm birimler savunma düzenine geçsin!'
+    radioText: 'Dikkat! Tahliye asansörü yüzeye indiriliyor. Bütün karantina kapıları açıldı. Tüm birimler savunma düzenine geçsin!'
   },
   {
     id: 4,
-    code: 'GÖREV TAMAMLANDI',
-    title: 'TAHLİYE HAZIR',
-    objective: 'Kuzeydeki Tahliye Asansörüne gir [E] — ya da sonsuz direnişe devam et.',
+    zone: 'bunker',
+    code: 'BÖLÜM 05',
+    title: 'YÜZEYE ÇIKIŞ',
+    objective: 'Kuzeydeki Tahliye Asansörüne bin [E] ve Kızıl Köy\'e çık.',
     radioSpeaker: 'KOMUTA // ALFA',
-    radioText: 'Helikopter yüzeyde bekliyor! Kuzeydeki yeşil ışıklı tahliye asansörüne ulaşın ve Sektör-04\'ten çıkın!'
+    radioText: 'Asansör hazır! Kuzeydeki yeşil ışıklı kapıdan yüzeye çıkın. Ama dikkatli olun, Kızıl Köy de enfekte olmuş durumda.'
+  },
+  {
+    id: 5,
+    zone: 'surface',
+    code: 'BÖLÜM 06',
+    title: 'KIZIL KÖY // YAĞMA',
+    objective: 'Sağlık Kliniğinden batarya [E] ve Köy Marketinden yakıt [E] topla.',
+    radioSpeaker: 'KOMUTA // ALFA',
+    radioText: 'Yüzeye ulaştınız. Askeri radyo kulesinin enerjisi bitmiş. Batıdaki Sağlık Kliniğinden batarya ve doğudaki Köy Marketinden yakıt alın.'
+  },
+  {
+    id: 6,
+    zone: 'surface',
+    code: 'BÖLÜM 07',
+    title: 'SİNYAL KULESİ',
+    objective: 'Kuzeydeki Askeri Radyo Kulesini aktifleştir [E] ve helikopteri çağır.',
+    radioSpeaker: 'SİSTEM // UYARI',
+    radioText: 'Batarya ve yakıt tamamlandı. Şimdi meydanın kuzeyindeki askeri radyo kulesine gidin ve tahliye sinyalini yayınlayın!'
+  },
+  {
+    id: 7,
+    zone: 'surface',
+    code: 'BÖLÜM 08',
+    title: 'SON SAVUNMA',
+    objective: 'Helikopter yaklaşırken kule çevresinde hayatta kal!',
+    radioSpeaker: 'SİSTEM // UYARI',
+    radioText: 'Sinyal alındı! Kurtarma helikopteri bölgeye doğru yolda. İniş pisti açılana kadar mevzilerinizi koruyun!'
+  },
+  {
+    id: 8,
+    zone: 'surface',
+    code: 'GÖREV TAMAMLANDI',
+    title: 'HELİKOPTER HAZIR',
+    objective: 'En kuzeydeki Tahliye Helipadine ulaş ve kurtul [E].',
+    radioSpeaker: 'KOMUTA // ALFA',
+    radioText: 'Helikopter iniş yaptı! En kuzeydeki yeşil ışıklı piste koşun ve bu kabustan çıkın!'
   }
 ];

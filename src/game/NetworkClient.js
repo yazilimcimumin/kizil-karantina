@@ -55,6 +55,8 @@ export class NetworkClient {
     this.socket.on('gameOver', (data) => this.handlers.onGameOver?.(data));
     this.socket.on('matchReset', (data) => this.handlers.onMatchReset?.(data));
     this.socket.on('matchStarted', (data) => this.handlers.onMatchStarted?.(data));
+    this.socket.on('zoneChanged', (data) => this.handlers.onZoneChanged?.(data));
+    this.socket.on('voiceAnnounce', (data) => this.handlers.onVoiceAnnounce?.(data));
 
     // Story, Pickup & Victory events
     this.socket.on('storyUpdate', (data) => this.handlers.onStoryUpdate?.(data));
