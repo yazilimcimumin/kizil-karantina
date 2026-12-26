@@ -3,77 +3,140 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KIZIL KARANTİNA v2.0 — Taktiksel LAN FPS</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0d10'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e03526' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e03526'/%3E%3C/svg%3E" />
+    <title>KIZIL KARANTİNA — Protokol 04</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=JetBrains+Mono:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050709'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ff2a3c' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ff2a3c'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
-    <!-- LOBİ / GİRİŞ EKRANI -->
-    <div id="lobby" class="overlay">
-      <div class="lobby-card">
-        <div class="eyebrow">SEKTÖR 04 // BİYOLOJİK KİLİTLEME v2.0</div>
-        <h1 class="title">KIZIL<br /><span>KARANTİNA</span></h1>
-        <p class="subtitle">Çok oyunculu (LAN) hikaye &amp; hayatta kalma FPS. 3 detaylı silah, TLOU dinleme &amp; üretim mekanikleri, dinamik müzik ve sesli sohbet.</p>
+    <!-- ATMOSFERİK VİZÖR: İNCE CRT SCANLINE & KÖŞE KARARMASI -->
+    <div class="visor-scanlines" aria-hidden="true"></div>
+    <div class="visor-vignette" aria-hidden="true"></div>
 
-        <div class="input-row">
-          <label for="player-name">OPERATÖR KODU</label>
-          <input id="player-name" type="text" maxlength="14" placeholder="GÖLGE-01" value="GÖLGE-01" />
+    <!-- CANLI 3D ARKA PLANLI, SOL HİZALI TAKTİKSEL ANA MENÜ -->
+    <div id="lobby" class="menu-screen">
+      <div class="menu-backdrop-grad" aria-hidden="true"></div>
+
+      <main class="menu-stack">
+        <header class="menu-brand">
+          <h1 class="brand-logo">KIZIL<br /><span>KARANTİNA</span></h1>
+          <div class="brand-sub">PROTOKOL 04 // BİYOLOJİK SIZINTI</div>
+        </header>
+
+        <div class="callsign-group">
+          <label for="player-name" class="field-label">ÇAĞRI KODU</label>
+          <input
+            id="player-name"
+            class="field-input"
+            type="text"
+            maxlength="14"
+            placeholder="GÖLGE-01"
+            value="GÖLGE-01"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </div>
 
-        <button id="btn-play" class="btn-primary">GÖREVE BAŞLA</button>
+        <nav class="menu-nav" aria-label="Ana Menü">
+          <button id="btn-play" class="tac-btn tac-btn-primary ui-sfx">
+            <span class="tac-label">BAĞLAN / OYUNA GİR</span>
+            <span class="tac-meta">SEKTÖR-04</span>
+          </button>
 
-        <div id="lan-info" class="lan-pill">LAN: Yükleniyor...</div>
+          <button id="btn-lan-toggle" class="tac-btn ui-sfx">
+            <span class="tac-label">ODAYA KATIL (LAN)</span>
+            <span class="tac-meta">CO-OP</span>
+          </button>
 
-        <div class="controls-grid">
-          <div><kbd>WASD</kbd> Hareket</div>
-          <div><kbd>SHIFT</kbd> Koşma</div>
-          <div><kbd>1/2/3</kbd> Silah Seçimi</div>
-          <div><kbd>SAĞ TIK</kbd> Gerçek Nişan (ADS)</div>
-          <div><kbd>Q</kbd> Dinleme Modu</div>
-          <div><kbd>E</kbd> Etkileşim / Kaldır</div>
-          <div><kbd>H</kbd> Sargı Sar (Basılı)</div>
-          <div><kbd>C</kbd> Sargı Üret</div>
-          <div><kbd>F</kbd> Fener + Lazer</div>
-          <div><kbd>G</kbd> İşaret Fişeği</div>
-          <div><kbd>V</kbd> Bas-Konuş (Mik)</div>
-          <div><kbd>CTRL</kbd> Eğilme</div>
+          <button id="btn-settings-open" class="tac-btn ui-sfx">
+            <span class="tac-label">AYARLAR</span>
+            <span class="tac-meta">SİSTEM</span>
+          </button>
+        </nav>
+
+        <!-- AÇILIR LAN BAĞLANTI ÇEKMECESİ -->
+        <div id="lan-drawer" class="menu-drawer hidden">
+          <div class="drawer-head">
+            <span>AĞ // LAN BAĞLANTISI</span>
+            <button id="btn-lan-close" class="icon-close ui-sfx" aria-label="Kapat">×</button>
+          </div>
+          <div class="lan-addr-row">
+            <span id="lan-info" class="mono-dim">LAN: Aranıyor...</span>
+            <button id="btn-copy-lan" class="mini-btn ui-sfx">KOPYALA</button>
+          </div>
+          <label for="lan-server-url" class="field-label">SUNUCU ADRESİ (BOŞ = BU SUNUCU)</label>
+          <input
+            id="lan-server-url"
+            class="field-input"
+            type="text"
+            placeholder="http://192.168.1.42:3000"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="btn-lan-join" class="tac-btn tac-btn-compact tac-btn-primary ui-sfx">
+            <span class="tac-label">ADRESE BAĞLAN</span>
+          </button>
         </div>
-      </div>
+
+        <footer class="menu-footer">
+          <div class="status-line">
+            <span class="pulse-dot"></span>
+            <span id="menu-lan-status">YEREL SUNUCU HAZIR</span>
+          </div>
+          <div class="key-strip">
+            <span><kbd>WASD</kbd> HAREKET</span>
+            <span><kbd>SAĞ TIK</kbd> ADS</span>
+            <span><kbd>1-3</kbd> SİLAH</span>
+            <span><kbd>Q</kbd> DİNLE</span>
+            <span><kbd>H</kbd> SAR</span>
+            <span><kbd>V</kbd> MİK</span>
+          </div>
+        </footer>
+      </main>
     </div>
 
-    <!-- OYUN İÇİ TLOU TARZI MİNİMAL TAKTİKSEL HUD -->
+    <!-- OYUN İÇİ MİNİMALİST & DIEGETIC HUD -->
     <div id="hud" class="hidden">
-      <!-- Üst Sol: Sektör, Hikaye Görevi & Takım -->
+      <!-- Üst Sol: Sektör, Görev & Takım -->
       <div class="hud-top-left">
         <div id="sector-name" class="sector-tag">MERKEZ KARANTİNA</div>
-        <div class="story-box">
+        <div class="story-strip">
           <div id="story-code" class="story-code">BÖLÜM 01</div>
           <div id="story-objective" class="story-obj">Jeneratör Odasındaki (BATI) ana şalteri aç [E].</div>
         </div>
         <div id="squad-list" class="hud-squad"></div>
       </div>
 
-      <!-- Üst Orta: Dalga & Tahliye Geri Sayımı -->
+      <!-- Üst Orta: İnce Dalga (Wave) Göstergesi -->
       <div class="hud-top-center">
-        <div class="wave-chip">
-          <span class="lbl">DALGA</span>
-          <span id="wave-num" class="val">01</span>
-          <span class="sep">|</span>
-          <span class="lbl">TEHDİT</span>
-          <span id="enemies-left" class="val danger">08</span>
+        <div class="wave-bar">
+          <span class="wb-lbl">DALGA</span>
+          <span id="wave-num" class="wb-num">01</span>
+          <span class="wb-div"></span>
+          <span class="wb-lbl">TEHDİT</span>
+          <span id="enemies-left" class="wb-num danger">08</span>
         </div>
         <div id="evac-chip" class="evac-chip hidden">
-          TAHLİYE: <strong id="evac-timer">25s</strong>
+          TAHLİYE <strong id="evac-timer">25s</strong>
         </div>
       </div>
 
-      <!-- Üst Sağ: Kill Feed & Dinleme/Mikrofon Rozetleri -->
+      <!-- Üst Sağ: Mikrofon / Dinleme / Kill Feed -->
       <div class="hud-top-right">
         <div id="mic-hud-badge" class="status-pill">MİK: KAPALI [V]</div>
         <div id="listen-badge" class="status-pill listen hidden">DİNLEME MODU</div>
         <div id="kill-feed" class="hud-killfeed"></div>
       </div>
 
-      <!-- Orta: Dinamik Crosshair & Hit Marker -->
+      <!-- Orta: Dinamik Minimalist Nişangah (Crosshair) -->
       <div id="crosshair" class="crosshair">
         <span class="ch top"></span>
         <span class="ch bottom"></span>
@@ -88,13 +151,13 @@
         <span class="hm d"></span>
       </div>
 
-      <!-- Orta Alt: Bağlamsal Etkileşim İstemi & İlerleme Çubuğu -->
+      <!-- Orta Alt: Bağlamsal Etkileşim İstemi & İlerleme -->
       <div id="interact-prompt" class="interact-prompt hidden">
         <span id="interact-text">[E] ETKİLEŞİM</span>
       </div>
       <div id="action-bar" class="action-bar hidden">
         <div id="action-label" class="action-lbl">SARGI SARILIYOR...</div>
-        <div class="bar-track thin"><div id="action-fill" class="bar-fill reload"></div></div>
+        <div class="bar-track thin"><div id="action-fill" class="bar-fill accent"></div></div>
       </div>
 
       <!-- Radyo / Hikaye Altyazı Bandı -->
@@ -114,31 +177,31 @@
         DÜŞTÜN — TAKIM ARKADAŞININ [E] İLE KALDIRMASI BEKLENİYOR
       </div>
 
-      <!-- Alt Sol: TLOU Tarzı Minimalist Çembersel Can & Malzeme -->
+      <!-- Alt Sol: Sade Can Barı & Kompakt Malzeme -->
       <div class="hud-bottom-left">
-        <div class="tlou-health-wrap">
+        <div class="hp-ring-wrap">
           <svg class="hp-ring" viewBox="0 0 64 64">
             <circle class="ring-bg" cx="32" cy="32" r="26" />
             <circle id="hp-arc" class="ring-fg" cx="32" cy="32" r="26" />
           </svg>
           <span id="hp-val" class="ring-num">100</span>
         </div>
-        <div class="vitals-side">
-          <div class="bar-track thin"><div id="hp-fill" class="bar-fill hp"></div></div>
-          <div class="bar-track thin"><div id="stamina-fill" class="bar-fill stam"></div></div>
+        <div class="vitals-col">
+          <div class="bar-track hp-track"><div id="hp-fill" class="bar-fill hp"></div></div>
+          <div class="bar-track stam-track"><div id="stamina-fill" class="bar-fill stam"></div></div>
           <div class="supply-row">
-            <span title="Sargı Bezi (H)">✚ <strong id="bandage-count">1</strong></span>
+            <span title="Sargı Bezi [H]">✚ <strong id="bandage-count">1</strong></span>
             <span title="Alkol">◈ <strong id="alcohol-count">1</strong></span>
             <span title="Bez">◫ <strong id="rag-count">1</strong></span>
-            <span title="İşaret Fişeği (G)">✦ <strong id="flare-count" class="red">4</strong></span>
+            <span title="İşaret Fişeği [G]">✦ <strong id="flare-count" class="red">4</strong></span>
           </div>
           <div class="meta-mini">
-            <span>[H] SAR · [C] ÜRET · FENER [F]: <strong id="flashlight-state">AÇIK</strong></span>
+            [H] SAR · [C] ÜRET · FENER <strong id="flashlight-state">AÇIK</strong>
           </div>
         </div>
       </div>
 
-      <!-- Alt Sağ: Silah Yuvaları & Mermi -->
+      <!-- Alt Sağ: Büyük ve Net Mermi / Şarjör Sayacı -->
       <div class="hud-bottom-right">
         <div class="weapon-slots">
           <span id="slot-rifle" class="w-slot selected">1 M4-KR</span>
@@ -155,44 +218,159 @@
           <span id="ammo-reserve" class="ammo-reserve">150</span>
         </div>
         <div id="reload-bar" class="bar-track thin hidden">
-          <div id="reload-fill" class="bar-fill reload"></div>
+          <div id="reload-fill" class="bar-fill accent"></div>
         </div>
       </div>
     </div>
 
-    <!-- DURAKLATMA & SES / MİKROFON AYARLARI -->
-    <div id="pause-overlay" class="overlay hidden">
-      <div class="pause-card">
-        <div class="eyebrow">DURAKLATILDI</div>
-        <h2>SAHA BEKLEMEDE</h2>
-        <div class="btn-group">
-          <button id="btn-resume" class="btn-primary">DEVAM ET</button>
-          <button id="btn-mute" class="btn-secondary">SES: AÇIK [M]</button>
-          <button id="btn-music" class="btn-secondary">MÜZİK: AÇIK [N]</button>
-          <button id="btn-mic" class="btn-secondary">MİKROFONU AÇ (SESLİ SOHBET)</button>
-          <button id="btn-open-mic" class="btn-secondary">MOD: BAS-KONUŞ [V]</button>
+    <!-- ESC DURAKLATMA MENÜSÜ -->
+    <div id="pause-overlay" class="pause-screen hidden">
+      <div class="menu-backdrop-grad" aria-hidden="true"></div>
+      <div class="menu-stack">
+        <header class="menu-brand compact">
+          <div class="brand-sub">SİSTEM BEKLEMEDE // ESC</div>
+          <h2 class="pause-title">DURAKLATILDI</h2>
+        </header>
+
+        <nav class="menu-nav">
+          <button id="btn-resume" class="tac-btn tac-btn-primary ui-sfx">
+            <span class="tac-label">DEVAM ET</span>
+            <span class="tac-meta">SAHA</span>
+          </button>
+          <button id="btn-pause-settings" class="tac-btn ui-sfx">
+            <span class="tac-label">AYARLAR</span>
+            <span class="tac-meta">HASSASİYET / SES</span>
+          </button>
+          <button id="btn-mute" class="tac-btn ui-sfx">
+            <span class="tac-label">TÜM SES: AÇIK</span>
+            <span class="tac-meta">[M]</span>
+          </button>
+          <button id="btn-music" class="tac-btn ui-sfx">
+            <span class="tac-label">MÜZİK: AÇIK</span>
+            <span class="tac-meta">[N]</span>
+          </button>
+          <button id="btn-mic" class="tac-btn ui-sfx">
+            <span class="tac-label">MİKROFONU AÇ</span>
+            <span id="mic-status" class="tac-meta">KAPALI</span>
+          </button>
+          <button id="btn-open-mic" class="tac-btn ui-sfx">
+            <span class="tac-label">MOD: BAS-KONUŞ [V]</span>
+            <span class="tac-meta">SESLİ</span>
+          </button>
+        </nav>
+
+        <div class="mic-vu-inline">
+          <span class="field-label">MİKROFON SEVİYESİ</span>
+          <div class="vu-track"><div id="pause-mic-vu" class="vu-fill"></div></div>
         </div>
-        <div class="mic-note">Mikrofon durumu: <strong id="mic-status">KAPALI</strong></div>
+      </div>
+    </div>
+
+    <!-- AAA AYARLAR EKRANI (ANA MENÜ & ESC'DEN ERİŞİLİR) -->
+    <div id="settings-overlay" class="settings-screen hidden">
+      <div class="settings-panel">
+        <header class="settings-head">
+          <div>
+            <div class="brand-sub">SİSTEM YAPILANDIRMASI</div>
+            <h2 class="settings-title">AYARLAR</h2>
+          </div>
+          <button id="btn-settings-close" class="icon-close ui-sfx" aria-label="Kapat">×</button>
+        </header>
+
+        <section class="settings-section">
+          <div class="section-lbl">KONTROL</div>
+          <div class="slider-row">
+            <div class="slider-meta">
+              <span>FARE HASSASİYETİ</span>
+              <strong id="val-sens">1.00×</strong>
+            </div>
+            <input id="opt-sens" type="range" min="0.3" max="2.8" step="0.05" value="1.0" />
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-lbl">SES &amp; MÜZİK</div>
+          <div class="slider-row">
+            <div class="slider-meta">
+              <span>GENEL SES DÜZEYİ</span>
+              <strong id="val-master">75%</strong>
+            </div>
+            <input id="opt-master" type="range" min="0" max="100" step="1" value="75" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-meta">
+              <span>MÜZİK DÜZEYİ</span>
+              <strong id="val-music">42%</strong>
+            </div>
+            <input id="opt-music" type="range" min="0" max="100" step="1" value="42" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-meta">
+              <span>EFEKT (SFX) DÜZEYİ</span>
+              <strong id="val-sfx">90%</strong>
+            </div>
+            <input id="opt-sfx" type="range" min="0" max="100" step="1" value="90" />
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-lbl">MİKROFON &amp; SESLİ SOHBET</div>
+          <div class="settings-btn-row">
+            <button id="btn-set-mic-toggle" class="mini-toggle ui-sfx">MİKROFON: KAPALI</button>
+            <button id="btn-set-mic-mode" class="mini-toggle ui-sfx">MOD: BAS-KONUŞ [V]</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-meta">
+              <span>TAKIM SES DÜZEYİ</span>
+              <strong id="val-voice">100%</strong>
+            </div>
+            <input id="opt-voice" type="range" min="0" max="100" step="1" value="100" />
+          </div>
+          <div class="mic-vu-inline">
+            <span class="field-label">CANLI MİKROFON GİRİŞİ</span>
+            <div class="vu-track"><div id="set-mic-vu" class="vu-fill"></div></div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-lbl">GRAFİK KALİTESİ</div>
+          <div class="quality-row">
+            <button class="q-btn ui-sfx" data-quality="low">DÜŞÜK</button>
+            <button class="q-btn ui-sfx active" data-quality="medium">ORTA</button>
+            <button class="q-btn ui-sfx" data-quality="high">YÜKSEK</button>
+          </div>
+        </section>
+
+        <div class="settings-actions">
+          <button id="btn-settings-reset" class="mini-btn ui-sfx">VARSAYILAN</button>
+          <button id="btn-settings-done" class="tac-btn tac-btn-compact tac-btn-primary ui-sfx">
+            <span class="tac-label">KAYDET / KAPAT</span>
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- OYUN SONU -->
-    <div id="gameover-overlay" class="overlay hidden">
-      <div class="pause-card danger-card">
-        <div class="eyebrow">KARANTİNA KAYBEDİLDİ</div>
-        <h2>TAKIM DÜŞTÜ</h2>
-        <p id="gameover-wave" class="subtitle">DALGA 1</p>
-        <button id="btn-restart" class="btn-primary">YENİDEN BAŞLAT</button>
+    <div id="gameover-overlay" class="end-screen hidden">
+      <div class="end-stack danger">
+        <div class="brand-sub">KARANTİNA KAYBEDİLDİ</div>
+        <h2 class="end-title">TAKIM DÜŞTÜ</h2>
+        <p id="gameover-wave" class="end-meta">DALGA 01</p>
+        <button id="btn-restart" class="tac-btn tac-btn-primary ui-sfx">
+          <span class="tac-label">YENİDEN BAŞLAT</span>
+        </button>
       </div>
     </div>
 
     <!-- ZAFER / TAHLİYE -->
-    <div id="victory-overlay" class="overlay hidden">
-      <div class="pause-card victory-card">
-        <div class="eyebrow">TAHLİYE BAŞARILI</div>
-        <h2>SEKTÖR-04 TEMİZ</h2>
+    <div id="victory-overlay" class="end-screen hidden">
+      <div class="end-stack victory">
+        <div class="brand-sub">TAHLİYE BAŞARILI</div>
+        <h2 class="end-title">SEKTÖR-04 TEMİZ</h2>
         <div id="victory-stats" class="victory-stats"></div>
-        <button id="btn-victory-restart" class="btn-primary">YENİ OPERASYON</button>
+        <button id="btn-victory-restart" class="tac-btn tac-btn-primary ui-sfx">
+          <span class="tac-label">YENİ OPERASYON</span>
+        </button>
       </div>
     </div>
 

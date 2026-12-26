@@ -108,9 +108,13 @@ export class Game {
     this.firing = false;
     this.ads = false;
     this.shakeAmt = 0;
+    this.fireSpreadKick = 0;
     this.stepTimer = 0;
     this.netSyncTimer = 0;
     this.lastSector = '';
+
+    // Persistent user settings
+    this.settings = this.loadSettings();
 
     // Story state
     this.storyStage = 0;
@@ -155,9 +159,95 @@ export class Game {
     });
 
     this.bindEvents();
+    this.syncSettingsUI();
+    this.applyGraphicsQuality(this.settings.quality);
     this.fetchLanInfo();
     this.updateStoryUI();
     this.animate();
+  }
+
+  loadSettings() {
+    const defaults = {
+      sens: 1.0,
+      master: 75,
+      music: 42,
+      sfx: 90,
+      voice: 100,
+      quality: 'medium'
+    };
+    try {
+      const raw = localStorage.getItem('kizil_karantina_settings_v1');
+      if (!raw) return defaults;
+      return { ...defaults, ...JSON.parse(raw) };
+    } catch {
+      return defaults;
+    }
+  }
+
+  saveSettings() {
+    try {
+      localStorage.setItem('kizil_karantina_settings_v1', JSON.stringify(this.settings));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  applyGraphicsQuality(quality) {
+    const q = quality || 'medium';
+    if (q === 'low') {
+      this.renderer.setPixelRatio(1);
+      this.renderer.shadowMap.enabled = false;
+      this.postFX.bloomPass.enabled = false;
+    } else if (q === 'high') {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.shadowMap.enabled = true;
+      this.postFX.bloomPass.enabled = true;
+      this.postFX.bloomPass.strength = 0.4;
+    } else {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      this.postFX.bloomPass.enabled = true;
+      this.postFX.bloomPass.strength = 0.32;
+    }
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postFX.resize(window.innerWidth, window.innerHeight);
+  }
+
+  syncSettingsUI() {
+    const el = this.hud.el;
+    if (el.optSens) el.optSens.value = String(this.settings.sens);
+    if (el.valSens) el.valSens.textContent = `${Number(this.settings.sens).toFixed(2)}×`;
+    if (el.optMaster) el.optMaster.value = String(this.settings.master);
+    if (el.valMaster) el.valMaster.textContent = `${this.settings.master}%`;
+    if (el.optMusic) el.optMusic.value = String(this.settings.music);
+    if (el.valMusic) el.valMusic.textContent = `${this.settings.music}%`;
+    if (el.optSfx) el.optSfx.value = String(this.settings.sfx);
+    if (el.valSfx) el.valSfx.textContent = `${this.settings.sfx}%`;
+    if (el.optVoice) el.optVoice.value = String(this.settings.voice);
+    if (el.valVoice) el.valVoice.textContent = `${this.settings.voice}%`;
+
+    this.audio.setMasterVolume(this.settings.master / 100);
+    this.audio.setMusicVolume(this.settings.music / 100);
+    this.audio.setSfxVolume(this.settings.sfx / 100);
+    this.voice.setVoiceVolume(this.settings.voice / 100);
+
+    el.qualityBtns?.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.quality === this.settings.quality);
+    });
+  }
+
+  startMatch(serverUrl = '') {
+    const name = this.hud.el.nameInput.value.trim() || `OP-${Math.floor(100 + Math.random() * 899)}`;
+    this.audio.init();
+    this.audio.playUiClick();
+    this.audio.setMasterVolume(this.settings.master / 100);
+    this.audio.setMusicVolume(this.settings.music / 100);
+    this.audio.setSfxVolume(this.settings.sfx / 100);
+    this.network.connect(name, serverUrl);
+    this.started = true;
+    this.hud.showGame();
+    this.requestLock();
+    this.triggerRadioForStage(0);
   }
 
   get currentWeapon() {
@@ -190,15 +280,131 @@ export class Game {
       this.postFX.resize(w, h);
     });
 
-    this.hud.el.btnPlay.addEventListener('click', () => {
-      const name = this.hud.el.nameInput.value.trim() || `OP-${Math.floor(100 + Math.random() * 899)}`;
-      this.audio.init();
-      this.network.connect(name);
-      this.started = true;
-      this.hud.showGame();
-      this.requestLock();
-      this.triggerRadioForStage(0);
+    // Subtle tactical Web Audio hover & click SFX on all menu controls
+    const ensureAudioOnGesture = () => {
+      if (!this.audio.ctx) {
+        this.audio.init();
+        this.audio.setMasterVolume(this.settings.master / 100);
+        this.audio.setMusicVolume(this.settings.music / 100);
+        this.audio.setSfxVolume(this.settings.sfx / 100);
+      }
+    };
+    document.querySelectorAll('.ui-sfx').forEach((node) => {
+      node.addEventListener('mouseenter', () => {
+        if (this.audio.ctx && this.audio.ctx.state === 'running') {
+          this.audio.playUiHover();
+        }
+      });
+      node.addEventListener('click', () => {
+        ensureAudioOnGesture();
+        this.audio.playUiClick();
+      });
     });
+
+    this.hud.el.btnPlay.addEventListener('click', () => this.startMatch(''));
+
+    // LAN drawer controls
+    this.hud.el.btnLanToggle?.addEventListener('click', () => {
+      this.hud.el.lanDrawer?.classList.toggle('hidden');
+    });
+    this.hud.el.btnLanClose?.addEventListener('click', () => {
+      this.hud.el.lanDrawer?.classList.add('hidden');
+    });
+    this.hud.el.btnCopyLan?.addEventListener('click', () => {
+      const target = this.hud.detectedLanUrl || window.location.origin;
+      navigator.clipboard?.writeText(target).catch(() => {});
+      this.hud.el.btnCopyLan.textContent = 'KOPYALANDI';
+      setTimeout(() => {
+        if (this.hud.el.btnCopyLan) this.hud.el.btnCopyLan.textContent = 'KOPYALA';
+      }, 1500);
+    });
+    this.hud.el.btnLanJoin?.addEventListener('click', () => {
+      const url = this.hud.el.lanServerUrl?.value.trim() || '';
+      this.startMatch(url);
+    });
+
+    // Settings panel open/close
+    const openSettings = () => this.hud.setSettingsOpen(true);
+    const closeSettings = () => {
+      this.saveSettings();
+      this.hud.setSettingsOpen(false);
+    };
+    this.hud.el.btnSettingsOpen?.addEventListener('click', openSettings);
+    this.hud.el.btnPauseSettings?.addEventListener('click', openSettings);
+    this.hud.el.btnSettingsClose?.addEventListener('click', closeSettings);
+    this.hud.el.btnSettingsDone?.addEventListener('click', closeSettings);
+
+    this.hud.el.btnSettingsReset?.addEventListener('click', () => {
+      this.settings = { sens: 1.0, master: 75, music: 42, sfx: 90, voice: 100, quality: 'medium' };
+      this.syncSettingsUI();
+      this.applyGraphicsQuality(this.settings.quality);
+      this.saveSettings();
+    });
+
+    this.hud.el.optSens?.addEventListener('input', (e) => {
+      this.settings.sens = Number(e.target.value);
+      if (this.hud.el.valSens) this.hud.el.valSens.textContent = `${this.settings.sens.toFixed(2)}×`;
+      this.saveSettings();
+    });
+    this.hud.el.optMaster?.addEventListener('input', (e) => {
+      this.settings.master = Number(e.target.value);
+      if (this.hud.el.valMaster) this.hud.el.valMaster.textContent = `${this.settings.master}%`;
+      this.audio.setMasterVolume(this.settings.master / 100);
+      this.saveSettings();
+    });
+    this.hud.el.optMusic?.addEventListener('input', (e) => {
+      this.settings.music = Number(e.target.value);
+      if (this.hud.el.valMusic) this.hud.el.valMusic.textContent = `${this.settings.music}%`;
+      this.audio.setMusicVolume(this.settings.music / 100);
+      this.saveSettings();
+    });
+    this.hud.el.optSfx?.addEventListener('input', (e) => {
+      this.settings.sfx = Number(e.target.value);
+      if (this.hud.el.valSfx) this.hud.el.valSfx.textContent = `${this.settings.sfx}%`;
+      this.audio.setSfxVolume(this.settings.sfx / 100);
+      this.saveSettings();
+    });
+    this.hud.el.optVoice?.addEventListener('input', (e) => {
+      this.settings.voice = Number(e.target.value);
+      if (this.hud.el.valVoice) this.hud.el.valVoice.textContent = `${this.settings.voice}%`;
+      this.voice.setVoiceVolume(this.settings.voice / 100);
+      this.saveSettings();
+    });
+    this.hud.el.qualityBtns?.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = btn.dataset.quality || 'medium';
+        this.settings.quality = q;
+        this.hud.el.qualityBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        this.applyGraphicsQuality(q);
+        this.saveSettings();
+      });
+    });
+
+    const toggleMic = async () => {
+      if (this.voice.enabled) {
+        this.voice.disable();
+        this.hud.setMicStatus(this.voice.statusText, false, false);
+        const label = this.hud.el.btnMic?.querySelector('.tac-label');
+        if (label) label.textContent = 'MİKROFONU AÇ';
+      } else {
+        const ok = await this.voice.enable();
+        this.hud.setMicStatus(this.voice.statusText, false, ok);
+        const label = this.hud.el.btnMic?.querySelector('.tac-label');
+        if (label) label.textContent = ok ? 'MİKROFONU KAPAT' : 'MİKROFON: HATA';
+      }
+    };
+
+    const toggleMicMode = () => {
+      this.voice.setOpenMic(!this.voice.openMic);
+      const txt = this.voice.openMic ? 'MOD: AÇIK MİKROFON' : 'MOD: BAS-KONUŞ [V]';
+      const pauseLabel = this.hud.el.btnOpenMic?.querySelector('.tac-label');
+      if (pauseLabel) pauseLabel.textContent = txt;
+      if (this.hud.el.btnSetMicMode) {
+        this.hud.el.btnSetMicMode.textContent = txt;
+        this.hud.el.btnSetMicMode.classList.toggle('active', this.voice.openMic);
+      }
+      this.hud.setMicStatus(this.voice.statusText, false, this.voice.enabled);
+    };
 
     this.hud.el.btnResume.addEventListener('click', () => this.requestLock());
     const restartFn = () => {
@@ -213,27 +419,22 @@ export class Game {
       this.audio.init();
       const next = !this.audio.muted;
       this.audio.setMuted(next);
-      this.hud.el.btnMute.textContent = next ? 'SES: KAPALI' : 'SES: AÇIK';
+      const lbl = this.hud.el.btnMute.querySelector('.tac-label');
+      if (lbl) lbl.textContent = next ? 'TÜM SES: KAPALI' : 'TÜM SES: AÇIK';
     });
 
     this.hud.el.btnMusic.addEventListener('click', () => {
       this.audio.init();
       const next = !this.audio.musicMuted;
       this.audio.setMusicMuted(next);
-      this.hud.el.btnMusic.textContent = next ? 'MÜZİK: KAPALI' : 'MÜZİK: AÇIK';
+      const lbl = this.hud.el.btnMusic.querySelector('.tac-label');
+      if (lbl) lbl.textContent = next ? 'MÜZİK: KAPALI' : 'MÜZİK: AÇIK';
     });
 
-    this.hud.el.btnMic.addEventListener('click', async () => {
-      const ok = await this.voice.enable();
-      this.hud.el.btnMic.textContent = ok ? 'MİKROFON: AKTİF' : 'MİKROFON: HATA';
-      this.hud.setMicStatus(this.voice.statusText, false, ok);
-    });
-
-    this.hud.el.btnOpenMic.addEventListener('click', () => {
-      this.voice.setOpenMic(!this.voice.openMic);
-      this.hud.el.btnOpenMic.textContent = this.voice.openMic ? 'MOD: AÇIK MİKROFON' : 'MOD: BAS-KONUŞ [V]';
-      this.hud.setMicStatus(this.voice.statusText, false, this.voice.enabled);
-    });
+    this.hud.el.btnMic.addEventListener('click', toggleMic);
+    this.hud.el.btnSetMicToggle?.addEventListener('click', toggleMic);
+    this.hud.el.btnOpenMic.addEventListener('click', toggleMicMode);
+    this.hud.el.btnSetMicMode?.addEventListener('click', toggleMicMode);
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.renderer.domElement;
@@ -268,12 +469,14 @@ export class Game {
       if (e.code === 'KeyM') {
         const next = !this.audio.muted;
         this.audio.setMuted(next);
-        this.hud.el.btnMute.textContent = next ? 'SES: KAPALI' : 'SES: AÇIK';
+        const lbl = this.hud.el.btnMute.querySelector('.tac-label');
+        if (lbl) lbl.textContent = next ? 'TÜM SES: KAPALI' : 'TÜM SES: AÇIK';
       }
       if (e.code === 'KeyN') {
         const next = !this.audio.musicMuted;
         this.audio.setMusicMuted(next);
-        this.hud.el.btnMusic.textContent = next ? 'MÜZİK: KAPALI' : 'MÜZİK: AÇIK';
+        const lbl = this.hud.el.btnMusic.querySelector('.tac-label');
+        if (lbl) lbl.textContent = next ? 'MÜZİK: KAPALI' : 'MÜZİK: AÇIK';
       }
     });
 
@@ -297,7 +500,8 @@ export class Game {
 
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
-      const sens = this.ads ? 0.0013 : 0.0021;
+      const mult = this.settings?.sens ?? 1.0;
+      const sens = (this.ads ? 0.0013 : 0.0021) * mult;
       this.yaw -= e.movementX * sens;
       this.pitch = THREE.MathUtils.clamp(
         this.pitch - e.movementY * sens,
@@ -689,6 +893,7 @@ export class Game {
     this.audio.playGunshot(0, w.soundType);
     this.postFX.addChromaticKick(w.id === 'shotgun' ? 0.011 : w.id === 'pistol' ? 0.002 : 0.0045);
     this.shakeAmt = Math.min(0.08, this.shakeAmt + (w.id === 'shotgun' ? 0.045 : 0.016));
+    this.fireSpreadKick = Math.min(18, this.fireSpreadKick + (w.id === 'shotgun' ? 11 : w.id === 'pistol' ? 4.5 : 6.5));
 
     // Camera recoil
     this.pitch = THREE.MathUtils.clamp(
@@ -951,7 +1156,8 @@ export class Game {
 
     this.updateContextActions(dt);
 
-    const spreadPx = this.ads ? 2 : wantsSprint ? 17 : isMoving ? 11 : w.id === 'shotgun' ? 14 : 7;
+    this.fireSpreadKick = Math.max(0, this.fireSpreadKick - dt * 36);
+    const spreadPx = (this.ads ? 2 : wantsSprint ? 17 : isMoving ? 11 : w.id === 'shotgun' ? 14 : 7) + this.fireSpreadKick;
     this.hud.updateCrosshairSpread(spreadPx);
     this.hud.updateVitals(this.hp, GAME_CONFIG.PLAYER_MAX_HP, this.stamina, GAME_CONFIG.PLAYER_MAX_STAMINA, this.alive, this.supplies);
     this.hud.updateWeapon(w, am.mag, am.reserve, this.flareCount, this.flashlightOn, this.isReloading, this.reloadElapsed / w.reloadTime, this.ads);
@@ -999,11 +1205,15 @@ export class Game {
       this.camera.position.set(this.pos.x + sx, this.pos.y + sy, this.pos.z);
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     } else {
-      // Cinematic lobby flyover through the atrium
-      const r = 11.2;
-      this.camera.position.set(Math.cos(this.elapsed * 0.15) * r, 2.55, Math.sin(this.elapsed * 0.15) * r);
-      this.camera.lookAt(0, 1.25, 0);
+      // Live breathing dark corridor/atrium camera framed for left-aligned menu
+      const breathX = Math.sin(this.elapsed * 0.32) * 0.55;
+      const breathY = Math.sin(this.elapsed * 0.72) * 0.11;
+      const driftZ = Math.cos(this.elapsed * 0.22) * 0.65;
+      this.camera.position.set(-4.2 + breathX, 2.05 + breathY, 9.8 + driftZ);
+      this.camera.lookAt(2.8 + Math.sin(this.elapsed * 0.25) * 0.6, 1.45, -1.5);
+      this.voice.update();
     }
+    this.hud.updateMicVu(this.voice.getLevel());
 
     this.map.update(this.elapsed, dt);
     this.flares.update(dt, this.elapsed);

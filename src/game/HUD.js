@@ -4,10 +4,38 @@ export class HUD {
       lobby: document.getElementById('lobby'),
       hud: document.getElementById('hud'),
       pauseOverlay: document.getElementById('pause-overlay'),
+      settingsOverlay: document.getElementById('settings-overlay'),
       gameoverOverlay: document.getElementById('gameover-overlay'),
       victoryOverlay: document.getElementById('victory-overlay'),
       nameInput: document.getElementById('player-name'),
       btnPlay: document.getElementById('btn-play'),
+      btnLanToggle: document.getElementById('btn-lan-toggle'),
+      btnLanClose: document.getElementById('btn-lan-close'),
+      lanDrawer: document.getElementById('lan-drawer'),
+      btnCopyLan: document.getElementById('btn-copy-lan'),
+      lanServerUrl: document.getElementById('lan-server-url'),
+      btnLanJoin: document.getElementById('btn-lan-join'),
+      menuLanStatus: document.getElementById('menu-lan-status'),
+      btnSettingsOpen: document.getElementById('btn-settings-open'),
+      btnPauseSettings: document.getElementById('btn-pause-settings'),
+      btnSettingsClose: document.getElementById('btn-settings-close'),
+      btnSettingsDone: document.getElementById('btn-settings-done'),
+      btnSettingsReset: document.getElementById('btn-settings-reset'),
+      optSens: document.getElementById('opt-sens'),
+      valSens: document.getElementById('val-sens'),
+      optMaster: document.getElementById('opt-master'),
+      valMaster: document.getElementById('val-master'),
+      optMusic: document.getElementById('opt-music'),
+      valMusic: document.getElementById('val-music'),
+      optSfx: document.getElementById('opt-sfx'),
+      valSfx: document.getElementById('val-sfx'),
+      optVoice: document.getElementById('opt-voice'),
+      valVoice: document.getElementById('val-voice'),
+      btnSetMicToggle: document.getElementById('btn-set-mic-toggle'),
+      btnSetMicMode: document.getElementById('btn-set-mic-mode'),
+      setMicVu: document.getElementById('set-mic-vu'),
+      pauseMicVu: document.getElementById('pause-mic-vu'),
+      qualityBtns: Array.from(document.querySelectorAll('.q-btn')),
       btnResume: document.getElementById('btn-resume'),
       btnRestart: document.getElementById('btn-restart'),
       btnVictoryRestart: document.getElementById('btn-victory-restart'),
@@ -67,22 +95,41 @@ export class HUD {
     this.hitTimer = null;
     this.bannerTimer = null;
     this.radioTimer = null;
+    this.lobbyFadeTimer = null;
+    this.detectedLanUrl = '';
   }
 
   showLobby() {
-    this.el.lobby.classList.remove('hidden');
+    clearTimeout(this.lobbyFadeTimer);
+    this.el.lobby.classList.remove('hidden', 'is-leaving');
     this.el.hud.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
+    this.el.settingsOverlay?.classList.add('hidden');
     this.el.gameoverOverlay.classList.add('hidden');
     this.el.victoryOverlay.classList.add('hidden');
   }
 
   showGame() {
-    this.el.lobby.classList.add('hidden');
+    this.el.lobby.classList.add('is-leaving');
+    clearTimeout(this.lobbyFadeTimer);
+    this.lobbyFadeTimer = setTimeout(() => {
+      this.el.lobby.classList.add('hidden');
+    }, 520);
     this.el.hud.classList.remove('hidden');
     this.el.pauseOverlay.classList.add('hidden');
+    this.el.settingsOverlay?.classList.add('hidden');
     this.el.gameoverOverlay.classList.add('hidden');
     this.el.victoryOverlay.classList.add('hidden');
+  }
+
+  setSettingsOpen(open) {
+    this.el.settingsOverlay?.classList.toggle('hidden', !open);
+  }
+
+  updateMicVu(level) {
+    const pct = `${Math.round(Math.max(0, Math.min(1, level)) * 100)}%`;
+    if (this.el.setMicVu) this.el.setMicVu.style.width = pct;
+    if (this.el.pauseMicVu) this.el.pauseMicVu.style.width = pct;
   }
 
   setPaused(paused) {
@@ -110,11 +157,13 @@ export class HUD {
   }
 
   setLanInfo(ips = [], port = 3000) {
-    if (!this.el.lanBadge) return;
-    if (ips.length > 0) {
-      this.el.lanBadge.textContent = `LAN: http://${ips[0]}:${port}`;
-    } else {
-      this.el.lanBadge.textContent = `YEREL: ${window.location.host}`;
+    const url = ips.length > 0 ? `http://${ips[0]}:${port}` : window.location.origin;
+    this.detectedLanUrl = url;
+    if (this.el.lanBadge) {
+      this.el.lanBadge.textContent = ips.length > 0 ? `LAN: ${url}` : `YEREL: ${window.location.host}`;
+    }
+    if (this.el.menuLanStatus) {
+      this.el.menuLanStatus.textContent = ips.length > 0 ? `LAN HAZIR // ${ips[0]}:${port}` : `YEREL SUNUCU HAZIR`;
     }
   }
 
@@ -161,7 +210,11 @@ export class HUD {
   }
 
   setMicStatus(text, speaking = false, enabled = false) {
-    this.el.micStatus.textContent = text;
+    if (this.el.micStatus) this.el.micStatus.textContent = text;
+    if (this.el.btnSetMicToggle) {
+      this.el.btnSetMicToggle.textContent = enabled ? 'MİKROFON: AÇIK' : 'MİKROFON: KAPALI';
+      this.el.btnSetMicToggle.classList.toggle('active', enabled);
+    }
     this.el.micHudBadge.textContent = enabled ? (speaking ? 'MİKROFON: KONUŞUYOR' : `MİK: ${text}`) : 'MİK: KAPALI [V]';
     this.el.micHudBadge.classList.toggle('speaking', speaking);
     this.el.micHudBadge.classList.toggle('active', enabled);
@@ -222,10 +275,12 @@ export class HUD {
   triggerHitMarker(headshot = false) {
     this.el.hitMarker.classList.remove('hidden', 'headshot');
     if (headshot) this.el.hitMarker.classList.add('headshot');
+    this.el.crosshair.classList.add('hit');
     clearTimeout(this.hitTimer);
     this.hitTimer = setTimeout(() => {
       this.el.hitMarker.classList.add('hidden');
-    }, 115);
+      this.el.crosshair.classList.remove('hit');
+    }, 130);
   }
 
   showBanner(title, subtitle = '', duration = 2800) {

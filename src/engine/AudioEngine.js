@@ -19,6 +19,9 @@ export class AudioEngine {
     this.combatIntensity = 0; // 0 = eerie tension, 1 = full horde combat
     this.muted = false;
     this.musicMuted = false;
+    this.masterVolume = 0.75;
+    this.sfxVolume = 0.9;
+    this.musicVolume = 0.42;
   }
 
   init() {
@@ -31,15 +34,15 @@ export class AudioEngine {
 
     this.ctx = new AudioCtx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.72;
+    this.master.gain.value = this.muted ? 0 : this.masterVolume;
     this.master.connect(this.ctx.destination);
 
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.9;
+    this.sfxBus.gain.value = this.sfxVolume;
     this.sfxBus.connect(this.master);
 
     this.musicBus = this.ctx.createGain();
-    this.musicBus.gain.value = 0.34;
+    this.musicBus.gain.value = this.musicMuted ? 0 : this.musicVolume;
     this.musicBus.connect(this.master);
 
     // Sub-buses for adaptive soundtrack crossfading
@@ -64,15 +67,83 @@ export class AudioEngine {
   setMuted(muted) {
     this.muted = muted;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.05);
     }
   }
 
   setMusicMuted(muted) {
     this.musicMuted = muted;
     if (this.musicBus && this.ctx) {
-      this.musicBus.gain.setTargetAtTime(muted ? 0 : 0.34, this.ctx.currentTime, 0.12);
+      this.musicBus.gain.setTargetAtTime(muted ? 0 : this.musicVolume, this.ctx.currentTime, 0.12);
     }
+  }
+
+  setMasterVolume(vol) {
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (this.master && this.ctx && !this.muted) {
+      this.master.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  setSfxVolume(vol) {
+    this.sfxVolume = Math.max(0, Math.min(1, vol));
+    if (this.sfxBus && this.ctx) {
+      this.sfxBus.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  setMusicVolume(vol) {
+    this.musicVolume = Math.max(0, Math.min(1, vol));
+    if (this.musicBus && this.ctx && !this.musicMuted) {
+      this.musicBus.gain.setTargetAtTime(this.musicVolume, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  playUiHover() {
+    if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1480, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.028);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.028, now);
+    g.gain.exponentialRampToValueAtTime(0.0004, now + 0.032);
+    osc.connect(g).connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.036);
+  }
+
+  playUiClick() {
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const now = this.ctx.currentTime;
+
+    // Subtle mechanical thump
+    const thump = this.ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(240, now);
+    thump.frequency.exponentialRampToValueAtTime(72, now + 0.055);
+    const tg = this.ctx.createGain();
+    tg.gain.setValueAtTime(0.14, now);
+    tg.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
+    thump.connect(tg).connect(this.sfxBus);
+    thump.start(now);
+    thump.stop(now + 0.07);
+
+    // Crisp tactical switch click
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(2600, now);
+    f.Q.setValueAtTime(2.4, now);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.08, now);
+    ng.gain.exponentialRampToValueAtTime(0.0006, now + 0.035);
+    n.connect(f).connect(ng).connect(this.sfxBus);
+    n.start(now);
+    n.stop(now + 0.04);
   }
 
   startAmbient() {

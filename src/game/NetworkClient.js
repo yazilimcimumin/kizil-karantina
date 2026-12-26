@@ -8,15 +8,21 @@ export class NetworkClient {
     this.connected = false;
   }
 
-  connect(playerName) {
-    if (this.socket) {
+  connect(playerName, serverUrl = '') {
+    const cleanUrl = (serverUrl || '').trim();
+    if (this.socket && this.lastUrl === cleanUrl) {
       this.socket.emit('join', { name: playerName });
       return;
     }
 
-    this.socket = io({
-      transports: ['websocket', 'polling']
-    });
+    if (this.socket) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+
+    this.lastUrl = cleanUrl;
+    const opts = { transports: ['websocket', 'polling'] };
+    this.socket = cleanUrl ? io(cleanUrl, opts) : io(opts);
 
     this.socket.on('connect', () => {
       this.connected = true;

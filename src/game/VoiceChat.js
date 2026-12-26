@@ -16,6 +16,8 @@ export class VoiceChat {
     this.audioCtx = null;
     this.sampleBuf = null;
     this.statusText = 'KAPALI';
+    this.level = 0;
+    this.voiceVolume = 1.0;
   }
 
   async enable() {
@@ -42,6 +44,46 @@ export class VoiceChat {
       this.statusText = 'İZİN REDDEDİLDİ';
       return false;
     }
+  }
+
+  disable() {
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+    }
+    for (const pc of this.peers.values()) {
+      pc.close();
+    }
+    this.peers.clear();
+    for (const audio of this.remoteAudios.values()) {
+      audio.remove();
+    }
+    this.remoteAudios.clear();
+    if (this.audioCtx) {
+      this.audioCtx.close().catch(() => {});
+      this.audioCtx = null;
+    }
+    this.analyser = null;
+    this.sampleBuf = null;
+    this.enabled = false;
+    this.level = 0;
+    if (this.isSpeaking) {
+      this.isSpeaking = false;
+      this.onSpeakingChange?.(false);
+      this.network.socket?.emit('voiceSpeaking', { speaking: false });
+    }
+    this.statusText = 'KAPALI';
+  }
+
+  setVoiceVolume(vol) {
+    this.voiceVolume = Math.max(0, Math.min(1, vol));
+    for (const audio of this.remoteAudios.values()) {
+      audio.volume = this.voiceVolume;
+    }
+  }
+
+  getLevel() {
+    return this.level;
   }
 
   setupAnalyser() {
@@ -98,9 +140,11 @@ export class VoiceChat {
         audio = document.createElement('audio');
         audio.autoplay = true;
         audio.playsInline = true;
+        audio.volume = this.voiceVolume;
         document.body.appendChild(audio);
         this.remoteAudios.set(remoteId, audio);
       }
+      audio.volume = this.voiceVolume;
       audio.srcObject = e.streams[0];
     };
 
@@ -172,16 +216,22 @@ export class VoiceChat {
   }
 
   update() {
-    if (!this.enabled || !this.analyser || !this.sampleBuf) return;
+    if (!this.enabled || !this.analyser || !this.sampleBuf) {
+      this.level *= 0.85;
+      return;
+    }
     const active = this.openMic || this.pttHeld;
     let speakingNow = false;
+    let rawLevel = 0;
     if (active) {
       this.analyser.getByteFrequencyData(this.sampleBuf);
       let sum = 0;
       for (let i = 0; i < this.sampleBuf.length; i++) sum += this.sampleBuf[i];
       const avg = sum / this.sampleBuf.length;
+      rawLevel = Math.min(1, avg / 55);
       speakingNow = avg > 14;
     }
+    this.level += (rawLevel - this.level) * 0.35;
     if (speakingNow !== this.isSpeaking) {
       this.isSpeaking = speakingNow;
       this.onSpeakingChange?.(speakingNow);
