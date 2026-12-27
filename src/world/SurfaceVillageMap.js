@@ -12,7 +12,8 @@ import {
 } from '../../server/surfaceMapData.js';
 import { CityTextures } from '../engine/CityTextures.js';
 import { RescueHelicopter } from './RescueHelicopter.js';
-import { buildOpenWorldBiomes } from './mapGen.js';
+import { buildOpenWorldBiomes, CABIN_DOORS_INIT } from './mapGen.js';
+import { getTerrainHeight } from './terrain.js';
 
 function makeSignTexture(title, accent = '#f0b429', subtitle = '') {
   const c = document.createElement('canvas');
@@ -270,8 +271,8 @@ export class SurfaceVillageMap {
       this.decorateBuilding(hs);
     }
 
-    // 7. Interactive Hinged Destructible Doors (with wood barricade planks!)
-    for (const d of SURFACE_DOORS_INIT) {
+    // 7. Interactive Hinged Destructible Doors (city buildings + mountain cabins!)
+    for (const d of [...SURFACE_DOORS_INIT, ...CABIN_DOORS_INIT]) {
       this.buildDoor(d);
     }
 
@@ -471,10 +472,11 @@ export class SurfaceVillageMap {
   buildDoor(d) {
     const isNS = d.doorSide === 'north' || d.doorSide === 'south';
     const pivot = new THREE.Group();
+    const baseY = getTerrainHeight(d.x, d.z) + (d.id.startsWith('door_cabin_') ? 0.42 : 0);
     if (isNS) {
-      pivot.position.set(d.x - d.width * 0.5, 0, d.z);
+      pivot.position.set(d.x - d.width * 0.5, baseY, d.z);
     } else {
-      pivot.position.set(d.x, 0, d.z - d.width * 0.5);
+      pivot.position.set(d.x, baseY, d.z - d.width * 0.5);
     }
 
     const woodMat = new THREE.MeshStandardMaterial({

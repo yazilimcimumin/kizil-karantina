@@ -12,6 +12,9 @@ import {
   resolveBoxListCollisions
 } from './surfaceMapData.js';
 import { getTerrainHeight } from '../src/world/terrain.js';
+import { getCabinCollisionBoxes, CABIN_DOORS_INIT } from '../src/world/mapGen.js';
+
+const ALL_SURFACE_BOXES = [...SURFACE_BOXES, ...getCabinCollisionBoxes()];
 
 export class GameLoop {
   constructor(io) {
@@ -40,7 +43,7 @@ export class GameLoop {
     this.dayTime = 0.28; // 0.28 = crisp Morning when emerging!
     this.dayCount = 1;
     this.endlessMode = false;
-    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d, barricaded: false }));
+    this.doors = [...SURFACE_DOORS_INIT, ...CABIN_DOORS_INIT].map((d) => ({ ...d, barricaded: false }));
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
     this.defenses = [];
     this.nextDefenseId = 1;
@@ -192,7 +195,7 @@ export class GameLoop {
     this.dayTime = 0.28; // Morning when players emerge!
     this.dayCount = 1;
     this.endlessMode = false;
-    this.doors = SURFACE_DOORS_INIT.map((d) => ({ ...d, barricaded: false }));
+    this.doors = [...SURFACE_DOORS_INIT, ...CABIN_DOORS_INIT].map((d) => ({ ...d, barricaded: false }));
     this.vehicles = SURFACE_VEHICLES_INIT.map((v) => ({ ...v, driverId: null }));
     this.defenses = [];
     this.worldStructures = [];
@@ -460,35 +463,59 @@ export class GameLoop {
   }
 
   spawnEnemy() {
-    const pool = this.zone === 'surface' ? SURFACE_ENEMY_SPAWNS : ENEMY_SPAWNS;
-    let bestSpawn = pool[Math.floor(Math.random() * pool.length)];
-    for (let tries = 0; tries < 5; tries++) {
-      const cand = pool[Math.floor(Math.random() * pool.length)];
-      let minD = Infinity;
-      for (const p of this.players.values()) {
-        if (!p.alive) continue;
-        minD = Math.min(minD, Math.hypot(cand.x - p.x, cand.z - p.z));
+    const alive = Array.from(this.players.values()).filter((p) => p.alive);
+    let sx = 0;
+    let sz = 0;
+
+    if (this.zone === 'surface' && alive.length > 0) {
+      // Spawn dynamically around a random player so night-time forest/mountains stay dangerous!
+      const anchor = alive[Math.floor(Math.random() * alive.length)];
+      const farFromCity = Math.hypot(anchor.x, anchor.z) > 65;
+      const isNight = this.dayTime < 0.22 || this.dayTime > 0.72;
+      if (farFromCity || isNight) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 24 + Math.random() * 20;
+        sx = anchor.x + Math.cos(ang) * rad;
+        sz = anchor.z + Math.sin(ang) * rad;
+      } else {
+        const cand = SURFACE_ENEMY_SPAWNS[Math.floor(Math.random() * SURFACE_ENEMY_SPAWNS.length)];
+        sx = cand.x + (Math.random() - 0.5) * 3;
+        sz = cand.z + (Math.random() - 0.5) * 3;
       }
-      if (minD > 12) {
-        bestSpawn = cand;
-        break;
+    } else {
+      const pool = this.zone === 'surface' ? SURFACE_ENEMY_SPAWNS : ENEMY_SPAWNS;
+      let bestSpawn = pool[Math.floor(Math.random() * pool.length)];
+      for (let tries = 0; tries < 5; tries++) {
+        const cand = pool[Math.floor(Math.random() * pool.length)];
+        let minD = Infinity;
+        for (const p of this.players.values()) {
+          if (!p.alive) continue;
+          minD = Math.min(minD, Math.hypot(cand.x - p.x, cand.z - p.z));
+        }
+        if (minD > 12) {
+          bestSpawn = cand;
+          break;
+        }
       }
+      sx = bestSpawn.x + (Math.random() - 0.5) * 1.4;
+      sz = bestSpawn.z + (Math.random() - 0.5) * 1.4;
     }
 
     let type = 'runner';
     const r = Math.random();
-    if (this.wave >= 3 && r > 0.82) type = 'brute';
-    else if (this.wave >= 2 && r > 0.54) type = 'stalker';
+    const isNightBoost = this.zone === 'surface' && (this.dayTime < 0.22 || this.dayTime > 0.72);
+    if (this.wave >= 3 && r > 0.8) type = 'brute';
+    else if ((this.wave >= 2 || isNightBoost) && r > 0.52) type = 'stalker';
 
     const cfg = ENEMY_TYPES[type];
     const hpScale = 1 + (this.wave - 1) * 0.1;
-    const speedScale = 1 + Math.min(0.28, (this.wave - 1) * 0.035);
+    const speedScale = (1 + Math.min(0.28, (this.wave - 1) * 0.035)) * (isNightBoost ? 1.28 : 1.0);
 
     const enemy = {
       id: `e_${this.nextEnemyId++}`,
       type,
-      x: bestSpawn.x + (Math.random() - 0.5) * 1.4,
-      z: bestSpawn.z + (Math.random() - 0.5) * 1.4,
+      x: sx,
+      z: sz,
       yaw: 0,
       hp: Math.round(cfg.hp * hpScale),
       maxHp: Math.round(cfg.hp * hpScale),
@@ -766,7 +793,12 @@ export class GameLoop {
       }
     }
 
-    const isNight = this.zone === 'surface' && (this.dayTime < 0.2 || this.dayTime > 0.72);
+    const isNight = this.zone === 'surface' && (this.dayTime < 0.22 || this.dayTime > 0.72);
+
+    // At night on the surface, keep pressure alive even in nature/endless mode!
+    if (isNight && this.waveState === 'active' && this.enemiesToSpawn < 4 && this.enemies.size < 14) {
+      this.enemiesToSpawn += 6;
+    }
 
     // Wave spawning (lighter during morning/day on surface, denser at night!)
     if (this.waveState === 'active') {
@@ -885,7 +917,7 @@ export class GameLoop {
       }
 
       const resolved = this.zone === 'surface'
-        ? resolveBoxListCollisions(SURFACE_BOXES, e.x, e.z, e.radius, 1.7, this.doors)
+        ? resolveBoxListCollisions(ALL_SURFACE_BOXES, e.x, e.z, e.radius, 1.7, this.doors)
         : resolveCircleCollisions(e.x, e.z, e.radius);
       e.x = resolved.x;
       e.z = resolved.z;

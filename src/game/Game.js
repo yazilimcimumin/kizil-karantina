@@ -21,6 +21,9 @@ import { FacilityMap } from '../world/FacilityMap.js';
 import { SurfaceVillageMap } from '../world/SurfaceVillageMap.js';
 import { BuildSystem, BUILD_PIECES } from '../building/buildSystem.js';
 import { getTerrainHeight, getBiomeName, WORLD_HALF } from '../world/terrain.js';
+import { getCabinCollisionBoxes } from '../world/mapGen.js';
+
+const ALL_SURFACE_BOXES = [...SURFACE_BOXES, ...getCabinCollisionBoxes()];
 import { WeaponViewmodel } from '../world/WeaponViewmodel.js';
 import { FlareSystem } from '../world/FlareSystem.js';
 import { PickupSystem } from '../world/PickupSystem.js';
@@ -585,9 +588,9 @@ export class Game {
           const on = this.buildSystem.toggle();
           this.updateBuildHud();
           this.audio.playUiClick();
-          if (on) this.hud.addKillFeed('İNŞA MODU AÇIK ([1-7] PARÇA · [Q/E] DÖNDÜR)', false);
+          this.hud.addKillFeed(on ? 'İNŞA MODU AÇIK ([1-7] PARÇA · [Q/E] DÖNDÜR · SOL TIK KUR)' : 'İNŞA MODU KAPALI', false);
         } else {
-          this.tryBarricadeDoor();
+          this.hud.addKillFeed('İNŞA MODU YÜZEYDE ([B]) KULLANILABİLİR', true);
         }
       }
       if (e.code === 'KeyV') this.voice.setPttHeld(true);
@@ -792,16 +795,30 @@ export class Game {
       this.hud.addKillFeed('YETERSİZ MALZEME!', true);
       return;
     }
-    this.supplies.wood -= p.costWood;
-    this.supplies.scrap -= p.costScrap;
-    this.hud.updateScrap(this.supplies.scrap, this.supplies.wood, this.supplies.bandages);
-    this.audio.playBuild();
-    this.network.sendPlaceStructure({
+    const localSt = {
+      id: `local_${Date.now()}`,
       type: p.id,
       x: +this.buildSystem.previewPos.x.toFixed(2),
       y: +this.buildSystem.previewPos.y.toFixed(2),
       z: +this.buildSystem.previewPos.z.toFixed(2),
-      yaw: +this.buildSystem.rotationY.toFixed(3)
+      yaw: +this.buildSystem.rotationY.toFixed(3),
+      hp: p.hp,
+      maxHp: p.hp
+    };
+    this.supplies.wood -= p.costWood;
+    this.supplies.scrap -= p.costScrap;
+    this.hud.updateScrap(this.supplies.scrap, this.supplies.wood, this.supplies.bandages);
+    this.audio.playBuild();
+    // Instant local feedback so placement feels snappy!
+    const built = this.buildSystem.buildPieceGroup(localSt);
+    this.buildSystem.root.add(built.group);
+    this.buildSystem.meshes.set(localSt.id, built);
+    this.network.sendPlaceStructure({
+      type: localSt.type,
+      x: localSt.x,
+      y: localSt.y,
+      z: localSt.z,
+      yaw: localSt.yaw
     });
     this.hud.addKillFeed(`KURULDU: ${p.label}`, false);
   }
@@ -1569,7 +1586,7 @@ export class Game {
     }
 
     const resolved = this.zone === 'surface'
-      ? resolveBoxListCollisions(SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS, this.eyeHeight, this.doorsState)
+      ? resolveBoxListCollisions(ALL_SURFACE_BOXES, this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS, this.eyeHeight, this.doorsState)
       : resolveCircleCollisions(this.pos.x, this.pos.z, GAME_CONFIG.PLAYER_RADIUS);
     this.pos.x = THREE.MathUtils.clamp(resolved.x, -WORLD_HALF + 25, WORLD_HALF - 25);
     this.pos.z = THREE.MathUtils.clamp(resolved.z, -WORLD_HALF + 25, WORLD_HALF - 25);
